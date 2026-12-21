@@ -49,8 +49,11 @@ public class DefaultMcpStreamableServerSessionFactory implements McpStreamableSe
 			McpStreamableServerSession.InitRequestHandler initRequestHandler,
 			Map<String, McpRequestHandler<?>> requestHandlers, Map<String, McpNotificationHandler> notificationHandlers,
 			Function<String, Mono<Void>> onClose, JsonSchemaValidator jsonSchemaValidator) {
+		// requestTimeout请求超时时间默认为10s,异步默认是10小时
 		this.requestTimeout = requestTimeout;
+		// 就是McpAsyncServer中的asyncInitializeRequestHandler方法
 		this.initRequestHandler = initRequestHandler;
+		// 注册保存是根据服务端的配置判断添加的各种路由信息
 		this.requestHandlers = requestHandlers;
 		this.notificationHandlers = notificationHandlers;
 		this.onClose = onClose;
@@ -96,6 +99,7 @@ public class DefaultMcpStreamableServerSessionFactory implements McpStreamableSe
 	// 此时尚无 SSE 连接；onClose 捕获同一个 ID，供服务器清理该会话对应的业务订阅。
 	public McpStreamableServerSession.McpStreamableServerSessionInit startSession(
 			McpSchema.InitializeRequest initializeRequest) {
+		// 生成一个uuid作为sessionId
 		String sessionId = UUID.randomUUID().toString();
 		return new McpStreamableServerSession.McpStreamableServerSessionInit(
 				new McpStreamableServerSession(sessionId, initializeRequest.capabilities(),

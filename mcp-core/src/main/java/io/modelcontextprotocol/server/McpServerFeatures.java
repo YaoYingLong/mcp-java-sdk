@@ -260,11 +260,9 @@ public class McpServerFeatures {
 
 			BiFunction<McpAsyncServerExchange, McpSchema.CallToolRequest, Mono<McpSchema.CallToolResult>> callHandler = (
 					exchange, req) -> {
-				// fromCallable 确保订阅时才调用业务函数，并把抛出的异常变为错误信号。
-				// 默认 subscribeOn(boundedElastic) 避免阻塞传输执行线程；immediate=true 使用订阅所在的线程。
-				// 这不提供业务串行保证，不同请求仍可能并发进入同一个 handler。
-				var toolResult = Mono
-					.fromCallable(() -> syncToolSpec.callHandler().apply(new McpSyncServerExchange(exchange), req));
+				// fromCallable确保订阅时才调用业务函数，并把抛出的异常变为错误信号。默认subscribeOn(boundedElastic)避免阻塞传输执行线程
+				// immediate=true使用订阅所在的线程。这不提供业务串行保证，不同请求仍可能并发进入同一个handler
+				var toolResult = Mono.fromCallable(() -> syncToolSpec.callHandler().apply(new McpSyncServerExchange(exchange), req));
 				return immediate ? toolResult : toolResult.subscribeOn(Schedulers.boundedElastic());
 			};
 

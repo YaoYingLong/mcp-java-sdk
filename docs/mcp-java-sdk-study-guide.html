@@ -1,0 +1,2984 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Java SDK (2.2.1-SNAPSHOT) 源码架构实现图与深度学习计划</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-code: #0f172a;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --legacy: #7c3aed;
+      --legacy-soft: #f5f3ff;
+      --legacy-border: #ddd6fe;
+      --modern: #059669;
+      --modern-soft: #ecfdf5;
+      --modern-border: #a7f3d0;
+      --shared: #d97706;
+      --shared-soft: #fffbeb;
+      --shared-border: #fde68a;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar-w: 280px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-elevated: #111827;
+      --bg-subtle: #1e293b;
+      --bg-code: #020617;
+      --text: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --primary: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, 0.14);
+      --primary-border: rgba(96, 165, 250, 0.35);
+      --legacy: #a78bfa;
+      --legacy-soft: rgba(139, 92, 246, 0.14);
+      --legacy-border: rgba(167, 139, 250, 0.35);
+      --modern: #34d399;
+      --modern-soft: rgba(16, 185, 129, 0.14);
+      --modern-border: rgba(52, 211, 153, 0.35);
+      --shared: #fbbf24;
+      --shared-soft: rgba(245, 158, 11, 0.14);
+      --shared-border: rgba(251, 191, 36, 0.35);
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --danger-border: rgba(248, 113, 113, 0.35);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: 15px;
+    }
+
+    /* Layout */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--bg-elevated);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 50;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 20px 18px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .progress-widget {
+      margin: 14px 18px 8px;
+      padding: 12px 14px;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .progress-bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2563eb, #10b981);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .progress-meta {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .nav-group {
+      padding: 8px 12px;
+      flex: 1;
+    }
+
+    .nav-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 10px 8px 4px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 7px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+      margin-bottom: 2px;
+    }
+
+    .nav-link:hover {
+      background: var(--bg-subtle);
+      color: var(--text);
+    }
+
+    .nav-link.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .nav-badge {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .sidebar-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-sm {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-sm:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Main Content */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 32px 42px 80px;
+      max-width: calc(100vw - var(--sidebar-w));
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    /* Hero */
+    .hero {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 32px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #2563eb, #7c3aed, #10b981, #f59e0b);
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .pill-blue { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
+    .pill-purple { background: var(--legacy-soft); color: var(--legacy); border-color: var(--legacy-border); }
+    .pill-green { background: var(--modern-soft); color: var(--modern); border-color: var(--modern-border); }
+    .pill-amber { background: var(--shared-soft); color: var(--shared); border-color: var(--shared-border); }
+    .pill-red { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 15px;
+      max-width: 880px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .stat-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .stat-val {
+      font-size: 20px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: var(--text);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Section Headings */
+    section {
+      margin-bottom: 44px;
+      scroll-margin-top: 24px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    h3 {
+      margin: 18px 0 10px;
+      font-size: 16.5px;
+      font-weight: 700;
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .module-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+
+    .module-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .module-name {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14.5px;
+      color: var(--primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .module-desc {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      margin: 8px 0 0;
+    }
+
+    /* Tabs for Architecture Diagrams */
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 9px 16px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+    }
+
+    .diagram-panel {
+      display: none;
+    }
+
+    .diagram-panel.active {
+      display: block;
+    }
+
+    .diagram-stage {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .diagram-stage svg {
+      width: 100%;
+      min-width: 920px;
+      height: auto;
+      display: block;
+    }
+
+    .svg-node {
+      cursor: pointer;
+      transition: filter 0.15s, opacity 0.15s;
+    }
+
+    .svg-node:hover {
+      filter: brightness(0.95) drop-shadow(0 3px 6px rgba(37, 99, 235, 0.25));
+    }
+
+    .svg-node.selected rect:first-of-type {
+      stroke-width: 3px !important;
+      stroke: #2563eb !important;
+    }
+
+    .inspector-box {
+      margin-top: 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+
+    .inspector-title {
+      font-weight: 700;
+      font-size: 15.5px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 13.5px;
+    }
+
+    .inspector-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .inspector-item strong {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Callout */
+    .callout {
+      padding: 14px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--primary-border);
+      background: var(--primary-soft);
+      font-size: 13.5px;
+      margin: 14px 0;
+    }
+
+    .callout.warn {
+      border-color: var(--shared-border);
+      background: var(--shared-soft);
+    }
+
+    .callout.danger {
+      border-color: var(--danger-border);
+      background: var(--danger-soft);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-elevated);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg-subtle); }
+
+    /* Inline code & code blocks */
+    code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--text);
+    }
+
+    pre {
+      background: var(--bg-code);
+      color: #e2e8f0;
+      padding: 14px 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12.8px;
+      line-height: 1.55;
+      margin: 10px 0;
+      position: relative;
+    }
+
+    pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    /* Study Plan Phases */
+    .plan-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-btn {
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+
+    .phase-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .phase-header {
+      padding: 18px 22px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .phase-header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .phase-badge {
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #fff;
+      background: var(--primary);
+    }
+
+    .phase-badge.legacy { background: var(--legacy); }
+    .phase-badge.modern { background: var(--modern); }
+    .phase-badge.shared { background: var(--shared); }
+
+    .phase-title {
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .phase-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .phase-body {
+      padding: 22px 24px;
+    }
+
+    .phase-card.collapsed .phase-body {
+      display: none;
+    }
+
+    .phase-summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .summary-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-size: 13.5px;
+    }
+
+    .summary-box h4 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Knowledge Checklist */
+    .topic-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 12px 0 18px;
+    }
+
+    .topic-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: var(--bg);
+      transition: border-color 0.15s;
+    }
+
+    .topic-item.done {
+      border-color: var(--modern-border);
+      background: var(--modern-soft);
+    }
+
+    .topic-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .topic-check {
+      width: 18px;
+      height: 18px;
+      margin-top: 3px;
+      accent-color: #10b981;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .topic-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      color: var(--text);
+    }
+
+    .topic-item.done .topic-title {
+      text-decoration: line-through;
+      opacity: 0.8;
+    }
+
+    .topic-detail {
+      margin: 8px 0 0 28px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .topic-detail ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+
+    .topic-detail li {
+      margin-bottom: 4px;
+    }
+
+    .pitfall {
+      margin-top: 8px;
+      padding: 8px 11px;
+      border-radius: 7px;
+      background: var(--shared-soft);
+      border-left: 3px solid var(--shared);
+      font-size: 12.8px;
+      color: var(--text);
+    }
+
+    /* Sub-panels inside phase */
+    .detail-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .sub-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: var(--bg-subtle);
+      font-size: 13.5px;
+    }
+
+    .sub-card h4 {
+      margin: 0 0 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .sub-card ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .sub-card li {
+      margin-bottom: 5px;
+    }
+
+    /* Quiz details */
+    details.quiz {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--bg);
+      padding: 10px 14px;
+    }
+
+    details.quiz summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--primary);
+    }
+
+    details.quiz .quiz-ans {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-strong);
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Search Input */
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 240px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: #334155; color: #fff; }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; max-width: 100vw; padding: 20px 18px 60px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .phase-summary-grid, .detail-two-col { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      .sidebar, .tab-bar, .plan-controls, .search-bar, .copy-btn { display: none !important; }
+      .main { margin-left: 0; max-width: 100%; padding: 0; }
+      .phase-card.collapsed .phase-body { display: block !important; }
+      .diagram-panel { display: block !important; page-break-inside: avoid; margin-bottom: 24px; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-icon">MCP</div>
+        <div>
+          <div>MCP Java SDK 源码指南</div>
+          <div class="brand-sub">v2.2.1-SNAPSHOT · 架构图 & 学习计划</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-widget">
+      <div class="progress-top">
+        <span>源码掌握进度</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-meta">
+        <span id="progressCount">0 / 0 知识点</span>
+        <span>自动保存本地</span>
+      </div>
+    </div>
+
+    <nav class="nav-group">
+      <div class="nav-label">总览与架构</div>
+      <a class="nav-link active" href="#overview"><span>1. 项目全景与模块地图</span></a>
+      <a class="nav-link" href="#architecture"><span>2. 交互式架构实现图集</span><span class="nav-badge">4 图</span></a>
+      <a class="nav-link" href="#comparison"><span>3. Legacy vs Modern 对照</span></a>
+
+      <div class="nav-label">系统化学习计划 (8 阶段)</div>
+      <a class="nav-link" href="#phase-0"><span>阶段 0 · 前置基础与环境</span><span class="nav-badge" data-phase-badge="0">0/0</span></a>
+      <a class="nav-link" href="#phase-1"><span>阶段 1 · 模块拓扑与 JSON/SPI</span><span class="nav-badge" data-phase-badge="1">0/0</span></a>
+      <a class="nav-link" href="#phase-2"><span>阶段 2 · McpSchema 与线缆协议</span><span class="nav-badge" data-phase-badge="2">0/0</span></a>
+      <a class="nav-link" href="#phase-3"><span>阶段 3 · Legacy 客户端与握手</span><span class="nav-badge" data-phase-badge="3">0/0</span></a>
+      <a class="nav-link" href="#phase-4"><span>阶段 4 · Legacy 服务端与双向 RPC</span><span class="nav-badge" data-phase-badge="4">0/0</span></a>
+      <a class="nav-link" href="#phase-5"><span>阶段 5 · 传输层、安全与上下文</span><span class="nav-badge" data-phase-badge="5">0/0</span></a>
+      <a class="nav-link" href="#phase-6"><span>阶段 6 · Modern 无会话架构</span><span class="nav-badge" data-phase-badge="6">0/0</span></a>
+      <a class="nav-link" href="#phase-7"><span>阶段 7 · MRTR、签名与一致性</span><span class="nav-badge" data-phase-badge="7">0/0</span></a>
+
+      <div class="nav-label">工具手册</div>
+      <a class="nav-link" href="#class-index"><span>5. 核心源码速查索引</span></a>
+      <a class="nav-link" href="#commands"><span>6. 本地构建与调试命令</span></a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="btn-sm" id="themeToggle" type="button">切换深色</button>
+      <button class="btn-sm" id="resetProgress" type="button">重置进度</button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+    <div class="container">
+      <!-- Hero -->
+      <header class="hero">
+        <div class="hero-badges">
+          <span class="pill pill-blue">io.modelcontextprotocol.sdk · 2.2.1-SNAPSHOT</span>
+          <span class="pill pill-purple">Legacy API (2024-11-05 ~ 2025-11-25)</span>
+          <span class="pill pill-green">Modern API (2026-07-28 Stateless)</span>
+          <span class="pill pill-amber">Java 17+ · Project Reactor · SPI/OSGi</span>
+        </div>
+        <h1>MCP Java SDK 源码总体架构实现图与深度学习计划</h1>
+        <p>
+          基于当前仓库 <code>mcp-java-sdk</code> 真实源码整理的架构全景与系统化精读路线。
+          理解本仓库最核心的一把钥匙是：<strong><code>mcp-core</code> 内同时存在两套完全独立、模型不可互换的 API 体系</strong>——面向传统有会话协议的
+          <strong>Legacy API</strong> 与面向 <code>2026-07-28</code> 无会话规范的 <strong>Modern API</strong>，二者共享底层 JSON/Schema SPI 与传输上下文抽象。
+        </p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-val">7 Modules</div>
+            <div class="stat-label">Maven 多模块（core/jackson2/3/mcp/bom/test/conformance）</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">~230 Files</div>
+            <div class="stat-label">核心生产源码量适中，适合通读精研</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">2 Tracks</div>
+            <div class="stat-label">Legacy 有会话双向 RPC vs Modern 无会话 MRTR</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">8 Stages</div>
+            <div class="stat-label">分阶段学习路线，含知识点/断点/测试/自测题</div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Section 1: Overview & Modules -->
+      <section id="overview">
+        <div class="section-header">
+          <h2><span class="sec-num">1</span>项目全景与 Maven 模块地图</h2>
+          <span class="pill pill-blue">依据根 pom.xml 实际结构</span>
+        </div>
+
+        <div class="callout warn">
+          <strong>⚠️ 源码阅读避坑提示：</strong>
+          仓库部分旧文档曾提及独立 <code>mcp-json</code> 模块，但在当前 <code>2.2.1-SNAPSHOT</code> 中<strong>并不存在 <code>mcp-json</code> 构建模块</strong>——JSON 与 Schema 抽象接口已合入
+          <code>mcp-core</code> 的 <code>io.modelcontextprotocol.json</code> 包；而 <code>mcp</code> 模块目前是一个包含 <code>module-info.java</code>（JPMS 声明）的 JAR 聚合包，用于一键引入 <code>mcp-core</code> + <code>mcp-json-jackson3</code>。
+        </div>
+
+        <div class="module-grid">
+          <div class="module-card">
+            <div class="module-name"><span>mcp-core</span><span class="pill pill-blue">主阅读对象</span></div>
+            <p class="module-desc">
+              核心引擎：包含 Legacy API（<code>client</code>/<code>server</code>/<code>spec</code>）、Modern API（<code>modern.*</code>）、JSON/Schema SPI 抽象、JDK HttpClient/Stdio/Jakarta Servlet 传输实现、工具校验与 OSGi/JPMS 元数据。仅依赖 <code>slf4j-api</code>、<code>jackson-annotations</code>、<code>jspecify</code>、<code>reactor-core</code>，<code>jakarta.servlet-api</code> 为 <code>provided</code>。
+            </p>
+          </div>
+          <div class="module-card">
+            <div class="module-name"><span>mcp-json-jackson3</span><span class="pill pill-green">默认 JSON</span></div>
+            <p class="module-desc">
+              Jackson 3（<code>tools.jackson.*</code>，3.1.8）实现 <code>McpJsonMapper</code> 与 JSON Schema 2020-12 校验器（<code>DefaultJsonSchemaValidator</code>），通过 <code>META-INF/services</code> 与 OSGi SCR 自动暴露给 <code>McpJsonDefaults</code>。
+            </p>
+          </div>
+          <div class="module-card">
+            <div class="module-name"><span>mcp-json-jackson2</span><span class="pill pill-amber">兼容 JSON</span></div>
+            <p class="module-desc">
+              Jackson 2（<code>com.fasterxml.jackson.*</code>，2.22.4）实现相同 SPI 契约，供尚未迁移到 Jackson 3 的项目替换引入。可用 Maven Profile <code>-Pjackson2</code> 跑全量集成测试验证等价性。
+            </p>
+          </div>
+          <div class="module-card">
+            <div class="module-name"><span>mcp</span><span class="pill pill-blue">一键聚合包</span></div>
+            <p class="module-desc">
+              业务方最常引入的入口 Artifact：传递依赖 <code>mcp-core</code> + <code>mcp-json-jackson3</code>，并声明 JPMS <code>module-info.java</code>。
+            </p>
+          </div>
+          <div class="module-card">
+            <div class="module-name"><span>mcp-bom</span><span class="pill pill-amber">版本管理</span></div>
+            <p class="module-desc">
+              Maven Bill of Materials，统一锁定 SDK 各模块版本，避免多模块混用导致版本漂移。
+            </p>
+          </div>
+          <div class="module-card">
+            <div class="module-name"><span>mcp-test</span><span class="pill pill-purple">集成测试中枢</span></div>
+            <p class="module-desc">
+              为何集成测试不放在 <code>mcp-core</code>？因为 <code>mcp-json-jackson3</code> 依赖 <code>mcp-core</code>，若 <code>mcp-core</code> 测试反向引入它会造成循环依赖！因此所有跨 JSON 实现、内嵌 Tomcat 11、Stdio、Toxiproxy 韧性测试都集中在 <code>mcp-test</code>。
+            </p>
+          </div>
+          <div class="module-card">
+            <div class="module-name"><span>conformance-tests</span><span class="pill pill-green">协议一致性</span></div>
+            <p class="module-desc">
+              真实装配范例：含 <code>server-servlet</code>、<code>server-servlet-modern</code>、<code>client-jdk-http-client</code>、<code>client-modern</code>、<code>client-spring-http-client</code>（OAuth2 Auth 场景），对接官方 <code>@modelcontextprotocol/conformance</code> 套件验证规范符合度。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Interactive Architecture Diagrams -->
+      <section id="architecture">
+        <div class="section-header">
+          <h2><span class="sec-num">2</span>整体架构实现图集（可交互）</h2>
+          <span class="pill pill-purple">点击下方图中任意模块，查看对应源码类与职责详情</span>
+        </div>
+
+        <div class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-tab="diag-overall" type="button">图 1：全局模块拓扑与双轨分层架构</button>
+          <button class="tab-btn" data-tab="diag-legacy" type="button">图 2：Legacy 全链路调用与双向 RPC 时序</button>
+          <button class="tab-btn" data-tab="diag-modern" type="button">图 3：Modern 无会话架构与 MRTR 多轮状态机</button>
+          <button class="tab-btn" data-tab="diag-infra" type="button">图 4：JSON/SPI 装配、Context 传播与三层错误模型</button>
+        </div>
+
+        <!-- Diagram 1: Overall Layered & Dual-Track Architecture -->
+        <div class="diagram-panel active" id="diag-overall">
+          <div class="diagram-stage">
+            <svg viewBox="0 0 1120 690" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'PingFang SC', sans-serif">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+                </marker>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                </marker>
+                <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed" />
+                </marker>
+                <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                </marker>
+              </defs>
+
+              <!-- Outer Frame: Application / Adopters -->
+              <rect x="20" y="14" width="1080" height="62" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+              <text x="40" y="39" font-size="13" font-weight="700" fill="#1d4ed8">业务应用层 / 框架适配层（Spring AI MCP · Java 应用 · conformance-tests）</text>
+              <text x="40" y="60" font-size="11.5" fill="#475569">聚合依赖入口：io.modelcontextprotocol.sdk:mcp（mcp-core + mcp-json-jackson3） | 可选替换 mcp-json-jackson2 | Spring WebFlux/WebMVC 位于 Spring AI 2.0+</text>
+
+              <!-- Outer Frame: mcp-core -->
+              <rect x="20" y="94" width="1080" height="445" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="6 4" />
+              <text x="36" y="118" font-size="14" font-weight="800" fill="#0f172a">mcp-core（核心引擎模块 · 零具体 JSON 实现耦合 · 同时承载 Legacy 与 Modern 两套独立协议栈）</text>
+
+              <!-- LEFT TRACK: LEGACY -->
+              <rect x="36" y="132" width="516" height="316" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.6" />
+              <text x="52" y="154" font-size="13" font-weight="800" fill="#6d28d9">左轨：Legacy API（MCP 2024-11-05 ~ 2025-11-25 · 有会话 / 双向 RPC）</text>
+
+              <!-- Legacy Client Layer -->
+              <g class="svg-node" data-node="legacy-client">
+                <rect x="52" y="168" width="234" height="84" rx="8" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.6" />
+                <text x="64" y="188" font-size="12.5" font-weight="700" fill="#5b21b6">Client 门面与异步核心</text>
+                <text x="64" y="206" font-size="11" fill="#475569">McpClient (SyncSpec/AsyncSpec)</text>
+                <text x="64" y="222" font-size="11" fill="#475569">McpSyncClient → McpAsyncClient</text>
+                <text x="64" y="238" font-size="11" fill="#7c3aed">LifecycleInitializer (CAS 单飞握手)</text>
+              </g>
+
+              <!-- Legacy Server Layer -->
+              <g class="svg-node" data-node="legacy-server">
+                <rect x="302" y="168" width="234" height="84" rx="8" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.6" />
+                <text x="314" y="188" font-size="12.5" font-weight="700" fill="#5b21b6">Server 业务路由与能力中心</text>
+                <text x="314" y="206" font-size="11" fill="#475569">McpSyncServer / McpAsyncServer</text>
+                <text x="314" y="222" font-size="11" fill="#475569">McpStatelessSync/AsyncServer</text>
+                <text x="314" y="238" font-size="11" fill="#7c3aed">McpAsyncServerExchange (反向调用)</text>
+              </g>
+
+              <!-- Legacy Spec / Session Layer -->
+              <g class="svg-node" data-node="legacy-session">
+                <rect x="52" y="268" width="484" height="72" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6" />
+                <text x="64" y="288" font-size="12.5" font-weight="700" fill="#5b21b6">Spec 协议模型与 Session 会话分发层（io.modelcontextprotocol.spec）</text>
+                <text x="64" y="306" font-size="11" fill="#475569">McpSchema (JSON-RPC 信封 + 领域模型) · McpClientSession (pendingResponses + MonoSink)</text>
+                <text x="64" y="324" font-size="11" fill="#475569">McpServerSession · McpStreamableServerSession (协议会话 / 传输会话 / 传输流三层分离)</text>
+              </g>
+
+              <!-- Legacy Transport Layer -->
+              <g class="svg-node" data-node="legacy-transport">
+                <rect x="52" y="356" width="484" height="78" rx="8" fill="#ffffff" stroke="#a78bfa" stroke-width="1.6" />
+                <text x="64" y="376" font-size="12.5" font-weight="700" fill="#5b21b6">Legacy 传输层（client.transport / server.transport）</text>
+                <text x="64" y="394" font-size="11" fill="#475569">Stdio (子进程管道) · Streamable HTTP (JDK HttpClient / Jakarta Servlet + SecurityValidator)</text>
+                <text x="64" y="412" font-size="11" fill="#475569">Stateless HTTP Servlet · SSE (Deprecated) · RequestCustomizer &amp; AuthErrorHandler</text>
+              </g>
+
+              <!-- RIGHT TRACK: MODERN -->
+              <rect x="568" y="132" width="516" height="316" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6" />
+              <text x="584" y="154" font-size="13" font-weight="800" fill="#047857">右轨：Modern API（MCP 2026-07-28 · 无会话 / 按请求 _meta / MRTR）</text>
+
+              <!-- Modern Client Layer -->
+              <g class="svg-node" data-node="modern-client">
+                <rect x="584" y="168" width="234" height="84" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.6" />
+                <text x="596" y="188" font-size="12.5" font-weight="700" fill="#065f46">Modern Client（不可变 Spec）</text>
+                <text x="596" y="206" font-size="11" fill="#475569">McpSyncClient / McpAsyncClient</text>
+                <text x="596" y="222" font-size="11" fill="#475569">RequestMeta (_meta) · Deadlines</text>
+                <text x="596" y="238" font-size="11" fill="#059669">MultiRoundTripRequest (MRTR 状态机)</text>
+              </g>
+
+              <!-- Modern Server Layer -->
+              <g class="svg-node" data-node="modern-server">
+                <rect x="834" y="168" width="234" height="84" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.6" />
+                <text x="846" y="188" font-size="12.5" font-weight="700" fill="#065f46">Modern Server（Feature 插件）</text>
+                <text x="846" y="206" font-size="11" fill="#475569">McpServer (无状态统一分发器)</text>
+                <text x="846" y="222" font-size="11" fill="#475569">Tools/Resources/Prompts/Discover</text>
+                <text x="846" y="238" font-size="11" fill="#059669">业务 Repository + SyncAdapters</text>
+              </g>
+
+              <!-- Modern Protocol & State Codec -->
+              <g class="svg-node" data-node="modern-protocol">
+                <rect x="584" y="268" width="484" height="72" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6" />
+                <text x="596" y="288" font-size="12.5" font-weight="700" fill="#065f46">Modern 协议模型、状态编解码与变更订阅（io.modelcontextprotocol.modern）</text>
+                <text x="596" y="306" font-size="11" fill="#475569">JsonRpc 与 McpSchema 彻底分离 · InputRequiredResult · HmacRequestStateCodec (HMAC-SHA256)</text>
+                <text x="596" y="324" font-size="11" fill="#475569">SubscriptionsFeature / McpChangeBroadcaster · McpSyncResponse (单 JSON / SSE 流式通知)</text>
+              </g>
+
+              <!-- Modern Transport Layer -->
+              <g class="svg-node" data-node="modern-transport">
+                <rect x="584" y="356" width="484" height="78" rx="8" fill="#ffffff" stroke="#34d399" stroke-width="1.6" />
+                <text x="596" y="376" font-size="12.5" font-weight="700" fill="#065f46">Modern 共享无状态传输层（modern.*.transport）</text>
+                <text x="596" y="394" font-size="11" fill="#475569">HttpClientMcpTransport (可被多 Client 共享，生命周期解耦) · StdioMcpClientTransport</text>
+                <text x="596" y="412" font-size="11" fill="#475569">HttpServletMcpTransport (handleBlocking 保留容器线程 ThreadLocal) · McpHeaderMirror</text>
+              </g>
+
+              <!-- SHARED CORE INFRASTRUCTURE -->
+              <g class="svg-node" data-node="shared-infra">
+                <rect x="36" y="462" width="1048" height="62" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6" />
+                <text x="52" y="484" font-size="12.5" font-weight="800" fill="#b45309">共享基础设施层（json · common · util）</text>
+                <text x="52" y="505" font-size="11" fill="#475569">McpJsonMapper / TypeRef / McpJsonDefaults / McpServiceLoader (SPI + OSGi)  |  JsonSchemaValidator (2020-12)  |  McpTransportContext (Reactor Context)  |  KeepAliveScheduler · UriTemplateManager · ToolInputValidator</text>
+              </g>
+
+              <!-- External Pluggable Modules & Runtime -->
+              <g class="svg-node" data-node="json-modules">
+                <rect x="20" y="564" width="520" height="104" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="1.6" />
+                <text x="36" y="586" font-size="12.5" font-weight="800" fill="#b45309">可插拔 JSON 实现模块（反向依赖 mcp-core，运行时经 SPI 注入）</text>
+                <rect x="36" y="598" width="234" height="54" rx="7" fill="#fef3c7" stroke="#f59e0b" />
+                <text x="48" y="618" font-size="12" font-weight="700" fill="#92400e">mcp-json-jackson3（默认）</text>
+                <text x="48" y="636" font-size="10.8" fill="#78350f">Jackson 3.1.8 + Schema Validator 3.0.8</text>
+                <rect x="288" y="598" width="234" height="54" rx="7" fill="#fef3c7" stroke="#d97706" />
+                <text x="300" y="618" font-size="12" font-weight="700" fill="#92400e">mcp-json-jackson2（兼容）</text>
+                <text x="300" y="636" font-size="10.8" fill="#78350f">Jackson 2.22.4 + Schema Validator 2.0.8</text>
+              </g>
+
+              <g class="svg-node" data-node="runtime-test">
+                <rect x="560" y="564" width="540" height="104" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.6" />
+                <text x="576" y="586" font-size="12.5" font-weight="800" fill="#334155">底层运行时依赖 &amp; 跨模块测试体系</text>
+                <rect x="576" y="598" width="248" height="54" rx="7" fill="#f1f5f9" stroke="#94a3b8" />
+                <text x="588" y="618" font-size="11.5" font-weight="700" fill="#1e293b">JVM &amp; 核心库</text>
+                <text x="588" y="636" font-size="10.5" fill="#475569">Java 17 · Reactor Core · JDK HttpClient · Servlet 6</text>
+                <rect x="838" y="598" width="246" height="54" rx="7" fill="#f1f5f9" stroke="#94a3b8" />
+                <text x="850" y="618" font-size="11.5" font-weight="700" fill="#1e293b">测试与合规模块</text>
+                <text x="850" y="636" font-size="10.5" fill="#475569">mcp-test (Tomcat11/Toxiproxy) · conformance-tests</text>
+              </g>
+
+              <!-- Vertical Connectors -->
+              <line x1="280" y1="76" x2="280" y2="132" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrow-purple)" />
+              <line x1="820" y1="76" x2="820" y2="132" stroke="#059669" stroke-width="1.6" marker-end="url(#arrow-green)" />
+              <line x1="169" y1="252" x2="169" y2="268" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#arrow-purple)" />
+              <line x1="419" y1="252" x2="419" y2="268" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#arrow-purple)" />
+              <line x1="294" y1="340" x2="294" y2="356" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#arrow-purple)" />
+              <line x1="701" y1="252" x2="701" y2="268" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-green)" />
+              <line x1="951" y1="252" x2="951" y2="268" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-green)" />
+              <line x1="826" y1="340" x2="826" y2="356" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-green)" />
+              <line x1="280" y1="564" x2="280" y2="524" stroke="#d97706" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrow)" />
+              <text x="288" y="551" font-size="10.5" fill="#b45309" font-weight="600">ServiceLoader / OSGi SCR 反向注入</text>
+            </svg>
+          </div>
+          <div class="inspector-box" id="inspector">
+            <div class="inspector-title">💡 点击上方架构图中的任意模块卡片，即可查看该层的源码入口、核心类与设计要点</div>
+            <div style="font-size:13.5px; color: var(--text-secondary);">
+              例如点击 <strong>Legacy Client</strong>、<strong>Legacy Spec/Session</strong>、<strong>Modern Client</strong>、<strong>Modern Server</strong> 或 <strong>共享基础设施层</strong>，下方会实时展开该模块的深度解析。
+            </div>
+          </div>
+        </div>
+
+        <!-- Diagram 2: Legacy End-to-End Flow & Bidirectional RPC -->
+        <div class="diagram-panel" id="diag-legacy">
+          <div class="diagram-stage">
+            <svg viewBox="0 0 1120 640" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'PingFang SC', sans-serif">
+              <defs>
+                <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+                </marker>
+                <marker id="arr2-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed" />
+                </marker>
+                <marker id="arr2-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c" />
+                </marker>
+              </defs>
+
+              <text x="24" y="28" font-size="15" font-weight="800" fill="#0f172a">Legacy API 全链路执行时序：从 callTool() 到初始化握手、服务端校验与反向 Elicitation/Sampling</text>
+
+              <!-- Lifelines Headers -->
+              <rect x="20" y="44" width="128" height="44" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" />
+              <text x="84" y="63" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1d4ed8">Java 应用 /</text>
+              <text x="84" y="79" text-anchor="middle" font-size="11" fill="#1e40af">McpSyncClient</text>
+
+              <rect x="166" y="44" width="144" height="44" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5" />
+              <text x="238" y="63" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">McpAsyncClient &amp;</text>
+              <text x="238" y="79" text-anchor="middle" font-size="11" fill="#6d28d9">LifecycleInitializer</text>
+
+              <rect x="328" y="44" width="148" height="44" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5" />
+              <text x="402" y="63" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">McpClientSession</text>
+              <text x="402" y="79" text-anchor="middle" font-size="10.5" fill="#6d28d9">pendingResponses Map</text>
+
+              <rect x="494" y="44" width="148" height="44" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.5" />
+              <text x="568" y="63" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b45309">两端 Transport</text>
+              <text x="568" y="79" text-anchor="middle" font-size="10.5" fill="#92400e">Stdio / Streamable HTTP</text>
+
+              <rect x="660" y="44" width="154" height="44" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <text x="737" y="63" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">ServerSession</text>
+              <text x="737" y="79" text-anchor="middle" font-size="10.5" fill="#047857">Streamable / Standard</text>
+
+              <rect x="832" y="44" width="132" height="44" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <text x="898" y="63" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">McpAsyncServer</text>
+              <text x="898" y="79" text-anchor="middle" font-size="10.5" fill="#047857">Router + Validator</text>
+
+              <rect x="982" y="44" width="120" height="44" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5" />
+              <text x="1042" y="63" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">用户工具回调</text>
+              <text x="1042" y="79" text-anchor="middle" font-size="10.5" fill="#b91c1c">+ ServerExchange</text>
+
+              <!-- Lifeline Vertical Dashed Lines -->
+              <line x1="84" y1="88" x2="84" y2="622" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5 4" />
+              <line x1="238" y1="88" x2="238" y2="622" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5 4" />
+              <line x1="402" y1="88" x2="402" y2="622" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5 4" />
+              <line x1="568" y1="88" x2="568" y2="622" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5 4" />
+              <line x1="737" y1="88" x2="737" y2="622" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5 4" />
+              <line x1="898" y1="88" x2="898" y2="622" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5 4" />
+              <line x1="1042" y1="88" x2="1042" y2="622" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5 4" />
+
+              <!-- Phase Box 1: Handshake -->
+              <rect x="20" y="102" width="1082" height="110" rx="8" fill="rgba(124,58,237,0.05)" stroke="#ddd6fe" stroke-width="1.2" />
+              <text x="30" y="120" font-size="11.5" font-weight="800" fill="#6d28d9">阶段 A · 单飞握手（仅首次调用或会话失效后触发）</text>
+
+              <line x1="84" y1="138" x2="234" y2="138" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr2-p)" />
+              <text x="159" y="132" text-anchor="middle" font-size="10.8" fill="#1e293b">1. callTool() + contextWrite</text>
+
+              <line x1="238" y1="162" x2="732" y2="162" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr2-p)" />
+              <text x="485" y="156" text-anchor="middle" font-size="10.8" fill="#1e293b">2. CAS 选出初始化者 → connect() → 发送 initialize（版本列表最后一项为首选）</text>
+
+              <line x1="737" y1="186" x2="242" y2="186" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr2-p)" />
+              <text x="485" y="180" text-anchor="middle" font-size="10.8" fill="#475569">3. 返回 InitializeResult（协商协议版本 + ServerCapabilities）</text>
+
+              <line x1="238" y1="204" x2="732" y2="204" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arr2-p)" />
+              <text x="485" y="199" text-anchor="middle" font-size="10.5" fill="#5b21b6">4. 发送 notifications/initialized → 缓存结果并释放并发等待者（Sinks.One）</text>
+
+              <!-- Phase Box 2: Tool Call Forward -->
+              <rect x="20" y="224" width="1082" height="148" rx="8" fill="rgba(37,99,235,0.04)" stroke="#bfdbfe" stroke-width="1.2" />
+              <text x="30" y="242" font-size="11.5" font-weight="800" fill="#1d4ed8">阶段 B · 正向 RPC 请求路由与参数校验（tools/call）</text>
+
+              <line x1="238" y1="262" x2="398" y2="262" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr2)" />
+              <text x="318" y="256" text-anchor="middle" font-size="10.8" fill="#1e293b">5. sendRequest("tools/call", params, TypeRef)</text>
+
+              <rect x="336" y="272" width="132" height="30" rx="5" fill="#ede9fe" stroke="#8b5cf6" />
+              <text x="402" y="291" text-anchor="middle" font-size="10.2" font-weight="700" fill="#5b21b6">先登记 id → MonoSink</text>
+
+              <line x1="402" y1="316" x2="564" y2="316" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr2)" />
+              <text x="483" y="310" text-anchor="middle" font-size="10.5" fill="#1e293b">6. JSONRPCRequest (id=prefix-N)</text>
+
+              <line x1="568" y1="330" x2="732" y2="330" stroke="#059669" stroke-width="1.6" marker-end="url(#arr2)" />
+              <text x="650" y="324" text-anchor="middle" font-size="10.5" fill="#1e293b">7. 安全校验 + 定位 Session/Stream</text>
+
+              <line x1="737" y1="346" x2="894" y2="346" stroke="#059669" stroke-width="1.6" marker-end="url(#arr2)" />
+              <text x="815" y="340" text-anchor="middle" font-size="10.5" fill="#1e293b">8. 查工具 + ToolInputValidator</text>
+
+              <line x1="898" y1="360" x2="1038" y2="360" stroke="#dc2626" stroke-width="1.6" marker-end="url(#arr2)" />
+              <text x="968" y="355" text-anchor="middle" font-size="10.5" fill="#991b1b">9. apply(exchange, req)</text>
+
+              <!-- Phase Box 3: Bidirectional Reverse RPC -->
+              <rect x="20" y="384" width="1082" height="106" rx="8" fill="rgba(234,88,12,0.05)" stroke="#fed7aa" stroke-width="1.2" />
+              <text x="30" y="402" font-size="11.5" font-weight="800" fill="#c2410c">阶段 C · 可选反向 RPC（服务端主动向客户端发起 Sampling / Elicitation / Roots）</text>
+
+              <line x1="1042" y1="422" x2="742" y2="422" stroke="#ea580c" stroke-width="1.6" marker-end="url(#arr2-o)" />
+              <text x="892" y="416" text-anchor="middle" font-size="10.6" fill="#9a3412">10. exchange.createMessage() / createElicitation()</text>
+
+              <line x1="737" y1="446" x2="406" y2="446" stroke="#ea580c" stroke-width="1.6" marker-end="url(#arr2-o)" />
+              <text x="572" y="440" text-anchor="middle" font-size="10.6" fill="#9a3412">11. 经 SSE 响应流/监听流下发 JSONRPCRequest（挂在 Session 级 pendingRequests）</text>
+
+              <line x1="402" y1="472" x2="732" y2="472" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr2-o)" />
+              <text x="568" y="466" text-anchor="middle" font-size="10.6" fill="#9a3412">12. 客户端回调处理 → 通过新 HTTP POST 回传 JSONRPCResponse → accept(response) 唤醒</text>
+
+              <!-- Phase Box 4: Response & Validation -->
+              <rect x="20" y="502" width="1082" height="114" rx="8" fill="rgba(5,150,105,0.05)" stroke="#a7f3d0" stroke-width="1.2" />
+              <text x="30" y="520" font-size="11.5" font-weight="800" fill="#047857">阶段 D · 结果返回、响应匹配与客户端输出校验</text>
+
+              <line x1="1042" y1="538" x2="742" y2="538" stroke="#059669" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr2)" />
+              <text x="892" y="532" text-anchor="middle" font-size="10.6" fill="#065f46">13. 返回 CallToolResult（或 isError=true）</text>
+
+              <line x1="737" y1="560" x2="406" y2="560" stroke="#059669" stroke-width="1.6" marker-end="url(#arr2)" />
+              <text x="572" y="554" text-anchor="middle" font-size="10.6" fill="#065f46">14. 复用请求 id 写回 JSONRPCResponse → remove(id) 唤醒对应 MonoSink</text>
+
+              <line x1="402" y1="584" x2="242" y2="584" stroke="#059669" stroke-width="1.6" marker-end="url(#arr2)" />
+              <text x="322" y="578" text-anchor="middle" font-size="10.6" fill="#065f46">15. unmarshalFrom(TypeRef)</text>
+
+              <line x1="238" y1="604" x2="88" y2="604" stroke="#059669" stroke-width="1.6" marker-end="url(#arr2)" />
+              <text x="163" y="598" text-anchor="middle" font-size="10.6" fill="#065f46">16. validateToolResult() → block() 返回</text>
+            </svg>
+          </div>
+          <div class="callout">
+            <strong>🔍 关键实现细节（Streamable HTTP 三层会话区分）：</strong>
+            阅读 <code>McpStreamableServerSession</code> 时切勿混淆三个层次：
+            ① <strong>协议会话</strong>（<code>McpStreamableServerSession</code>，保存客户端信息与跨连接的 <code>pendingRequests</code>）；
+            ② <strong>传输会话</strong>（<code>DefaultMcpTransportSession</code>，保存 HTTP <code>Mcp-Session-Id</code> 与订阅资源）；
+            ③ <strong>传输流</strong>（<code>DefaultMcpTransportStream</code> / <code>openStreams</code>，管理单条 SSE 连接的 <code>Last-Event-ID</code>）。一条 POST SSE 流断开时，其上发出的反向请求不会丢失，因为客户端通过另一条 POST 回传响应！
+          </div>
+        </div>
+
+        <!-- Diagram 3: Modern API & MRTR State Machine -->
+        <div class="diagram-panel" id="diag-modern">
+          <div class="diagram-stage">
+            <svg viewBox="0 0 1120 620" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'PingFang SC', sans-serif">
+              <defs>
+                <marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                </marker>
+                <marker id="arr3-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+                </marker>
+              </defs>
+
+              <text x="24" y="28" font-size="15" font-weight="800" fill="#0f172a">Modern API (2026-07-28) 无会话请求链路与 MRTR (Multi-Round-Trip Request) 状态机</text>
+
+              <!-- Client Side Container -->
+              <rect x="20" y="48" width="490" height="546" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6" />
+              <text x="36" y="72" font-size="13" font-weight="800" fill="#065f46">Modern Client（io.modelcontextprotocol.modern.client · 零握手 / 不可变 / 多用户每用户一实例）</text>
+
+              <rect x="40" y="88" width="450" height="66" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.5" />
+              <text x="54" y="110" font-size="12" font-weight="700" fill="#065f46">1. 不可变请求 Spec 与工厂</text>
+              <text x="54" y="128" font-size="11" fill="#475569">client.tool("echo").arguments(args).call() → ClientRequestFactory</text>
+              <text x="54" y="144" font-size="10.8" fill="#059669">SyncClientRequester / AsyncClientRequester 驱动执行，支持 callTimeout &amp; roundTimeout</text>
+
+              <!-- MRTR State Machine Box -->
+              <rect x="40" y="176" width="450" height="222" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.8" />
+              <text x="54" y="198" font-size="12.5" font-weight="800" fill="#047857">2. MultiRoundTripRequest 状态机（仅 tools/call · resources/read · prompts/get）</text>
+
+              <rect x="58" y="214" width="132" height="46" rx="7" fill="#d1fae5" stroke="#059669" />
+              <text x="124" y="234" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">Round 1: sendFirst()</text>
+              <text x="124" y="250" text-anchor="middle" font-size="10" fill="#047857">原始业务 params</text>
+
+              <polygon points="274,212 332,237 274,262 216,237" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+              <text x="274" y="234" text-anchor="middle" font-size="10.2" font-weight="700" fill="#92400e">resultType?</text>
+              <text x="274" y="248" text-anchor="middle" font-size="9.5" fill="#92400e">检查响应类型</text>
+
+              <rect x="358" y="214" width="116" height="46" rx="7" fill="#dbeafe" stroke="#2563eb" />
+              <text x="416" y="234" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">Complete</text>
+              <text x="416" y="250" text-anchor="middle" font-size="10" fill="#1d4ed8">解码最终 Result</text>
+
+              <rect x="58" y="294" width="194" height="86" rx="7" fill="#fffbeb" stroke="#d97706" stroke-width="1.5" />
+              <text x="70" y="314" font-size="11" font-weight="700" fill="#b45309">InputHandlers 处理本轮输入</text>
+              <text x="70" y="332" font-size="10.3" fill="#78350f">• Form / URL Elicitation Handler</text>
+              <text x="70" y="348" font-size="10.3" fill="#78350f">• 若用户接受 URL 引导：</text>
+              <text x="70" y="364" font-size="10.3" fill="#b45309" font-weight="700">  untimedNextRound = true</text>
+
+              <rect x="278" y="294" width="196" height="86" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+              <text x="290" y="314" font-size="11" font-weight="700" fill="#b45309">retryParams() 参数重组</text>
+              <text x="290" y="332" font-size="10.3" fill="#78350f">• 保留原业务参数</text>
+              <text x="290" y="348" font-size="10.3" fill="#78350f">• 替换为本轮 inputResponses</text>
+              <text x="290" y="364" font-size="10.3" fill="#78350f">• 附带服务端签名 requestState</text>
+
+              <line x1="190" y1="237" x2="214" y2="237" stroke="#059669" stroke-width="1.6" marker-end="url(#arr3)" />
+              <line x1="332" y1="237" x2="356" y2="237" stroke="#059669" stroke-width="1.6" marker-end="url(#arr3)" />
+              <path d="M 274 262 L 274 278 L 155 278 L 155 292" fill="none" stroke="#d97706" stroke-width="1.6" marker-end="url(#arr3-r)" />
+              <text x="215" y="274" font-size="9.8" font-weight="700" fill="#b45309">input_required (检查 maxInputRounds)</text>
+              <line x1="252" y1="337" x2="276" y2="337" stroke="#d97706" stroke-width="1.6" marker-end="url(#arr3-r)" />
+
+              <!-- JsonRpcRequestSender + Shared Transport -->
+              <rect x="40" y="420" width="450" height="72" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.5" />
+              <text x="54" y="440" font-size="12" font-weight="700" fill="#065f46">3. JsonRpcRequestSender + RequestMeta</text>
+              <text x="54" y="458" font-size="10.8" fill="#475569">每次请求注入 _meta（protocolVersion + clientCapabilities + clientInfo）</text>
+              <text x="54" y="476" font-size="10.8" fill="#059669">若服务端返回 UnsupportedProtocolVersion，执行受限版本协商重试</text>
+
+              <rect x="40" y="508" width="450" height="70" rx="8" fill="#ffffff" stroke="#34d399" stroke-width="1.5" />
+              <text x="54" y="528" font-size="12" font-weight="700" fill="#065f46">4. 共享无状态 Client Transport（与 Client 生命周期解耦）</text>
+              <text x="54" y="546" font-size="10.8" fill="#475569">HttpClientMcpTransport (连接池可跨多 Client 复用) · StdioMcpClientTransport</text>
+              <text x="54" y="564" font-size="10.8" fill="#475569">McpHeaderMirror（镜像工具参数到 HTTP 头） · McpHttpAuthorizationErrorHandler</text>
+
+              <!-- Server Side Container -->
+              <rect x="570" y="48" width="530" height="546" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.6" />
+              <text x="586" y="72" font-size="13" font-weight="800" fill="#1e40af">Modern Server（io.modelcontextprotocol.modern.server · 水平扩展无粘性）</text>
+
+              <rect x="590" y="88" width="490" height="82" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5" />
+              <text x="604" y="110" font-size="12" font-weight="700" fill="#1e40af">1. Server Transport（Servlet / Stdio）与线程边界</text>
+              <text x="604" y="128" font-size="10.8" fill="#475569">HttpServletMcpTransport：普通请求走 handleBlocking()，同步回调留在容器线程 (ThreadLocal 可用!)</text>
+              <text x="604" y="145" font-size="10.8" fill="#475569">subscriptions/listen 与 Stdio：走非阻塞 handle()，同步回调经 SyncAdapters 切至 boundedElastic</text>
+              <text x="604" y="161" font-size="10.8" fill="#2563eb">取消通知（notifications/cancelled）由 Transport 直接管理在途请求表</text>
+
+              <rect x="590" y="190" width="490" height="92" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.8" />
+              <text x="604" y="212" font-size="12.5" font-weight="800" fill="#1d4ed8">2. McpServer 不可变无状态分发器</text>
+              <text x="604" y="230" font-size="10.8" fill="#475569">• 逐请求校验 _meta 协议版本，构建 McpRequestContext（含 principal/headers/clientCapabilities）</text>
+              <text x="604" y="248" font-size="10.8" fill="#475569">• 若请求携带 requestState → 调用 RequestStateCodec.open() 验签并校验过期/方法/主体</text>
+              <text x="604" y="266" font-size="10.8" fill="#475569">• 按 method 路由至注册的 McpFeature；返回 InputRequired 时调用 seal() 签名状态</text>
+
+              <!-- Features & Repositories -->
+              <rect x="590" y="302" width="490" height="142" rx="8" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5" />
+              <text x="604" y="324" font-size="12" font-weight="700" fill="#1e40af">3. McpFeature 插件体系 + 业务 Repository（你的目录，你的代码）</text>
+
+              <rect x="604" y="336" width="146" height="44" rx="6" fill="#eff6ff" stroke="#93c5fd" />
+              <text x="677" y="354" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">ToolsFeature</text>
+              <text x="677" y="370" text-anchor="middle" font-size="9.8" fill="#475569">Sync/AsyncToolRepository</text>
+
+              <rect x="762" y="336" width="146" height="44" rx="6" fill="#eff6ff" stroke="#93c5fd" />
+              <text x="835" y="354" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">ResourcesFeature</text>
+              <text x="835" y="370" text-anchor="middle" font-size="9.8" fill="#475569">ResourceRepository</text>
+
+              <rect x="920" y="336" width="146" height="44" rx="6" fill="#eff6ff" stroke="#93c5fd" />
+              <text x="993" y="354" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">PromptsFeature</text>
+              <text x="993" y="370" text-anchor="middle" font-size="9.8" fill="#475569">PromptRepository</text>
+
+              <rect x="604" y="390" width="146" height="42" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+              <text x="677" y="408" text-anchor="middle" font-size="10.8" font-weight="700" fill="#334155">DiscoverFeature</text>
+              <text x="677" y="423" text-anchor="middle" font-size="9.5" fill="#64748b">server/discover 能力发现</text>
+
+              <rect x="762" y="390" width="146" height="42" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+              <text x="835" y="408" text-anchor="middle" font-size="10.8" font-weight="700" fill="#334155">CompletionsFeature</text>
+              <text x="835" y="423" text-anchor="middle" font-size="9.5" fill="#64748b">CompletionHandler</text>
+
+              <rect x="920" y="390" width="146" height="42" rx="6" fill="#fef3c7" stroke="#f59e0b" />
+              <text x="993" y="408" text-anchor="middle" font-size="10.8" font-weight="700" fill="#92400e">SubscriptionsFeature</text>
+              <text x="993" y="423" text-anchor="middle" font-size="9.5" fill="#78350f">McpChangeBroadcaster</text>
+
+              <!-- HmacRequestStateCodec + Response Modes -->
+              <rect x="590" y="464" width="236" height="114" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" />
+              <text x="604" y="484" font-size="11.5" font-weight="800" fill="#b45309">HmacRequestStateCodec</text>
+              <text x="604" y="502" font-size="10.4" fill="#78350f">• HMAC-SHA256 完整性签名</text>
+              <text x="604" y="518" font-size="10.4" fill="#78350f">• 绑定 principal / TTL / method</text>
+              <text x="604" y="534" font-size="10.4" fill="#b91c1c" font-weight="700">• 注意：签名≠加密，且不防重放</text>
+              <text x="604" y="550" font-size="10.4" fill="#78350f">• 多实例部署须共享 key(byte[])</text>
+
+              <rect x="842" y="464" width="238" height="114" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.5" />
+              <text x="856" y="484" font-size="11.5" font-weight="800" fill="#065f46">按需流式响应（McpSyncResponse）</text>
+              <text x="856" y="502" font-size="10.4" fill="#475569">• 单结果 Result → application/json</text>
+              <text x="856" y="518" font-size="10.4" fill="#475569">• Streaming(notifier) → text/event-stream</text>
+              <text x="856" y="534" font-size="10.4" fill="#475569">• 仅发送进度/通知时才升级为 SSE</text>
+              <text x="856" y="550" font-size="10.4" fill="#059669">• InputRequiredResult 触发下一轮</text>
+
+              <!-- Bridge Arrows between Client & Server -->
+              <line x1="490" y1="538" x2="588" y2="128" stroke="#059669" stroke-width="2" marker-end="url(#arr3)" />
+              <line x1="588" y1="520" x2="490" y2="237" stroke="#d97706" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr3-r)" />
+              <text x="538" y="340" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065f46" transform="rotate(-70 538 340)">JSON-RPC + _meta / requestState</text>
+            </svg>
+          </div>
+          <div class="callout warn">
+            <strong>💡 为什么 MRTR 不是普通网络重试？</strong>
+            在 Modern 规范中，服务端不再向客户端发起反向 RPC，而是返回 <code>InputRequiredResult</code>（含 <code>inputRequests</code> 和经过 HMAC 签名的 <code>requestState</code>）。客户端在本地完成用户交互后，将<strong>原业务参数 + 本轮 <code>inputResponses</code> + <code>requestState</code></strong> 作为一次全新的 HTTP 请求发往任意服务端实例——服务端 Java 方法栈并不保留，业务代码必须依据恢复后的 <code>requestState</code> 继续执行下一阶段。
+          </div>
+        </div>
+
+        <!-- Diagram 4: JSON/SPI, Context Propagation & 3-Layer Error Model -->
+        <div class="diagram-panel" id="diag-infra">
+          <div class="diagram-stage">
+            <svg viewBox="0 0 1120 560" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'PingFang SC', sans-serif">
+              <defs>
+                <marker id="arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+                </marker>
+              </defs>
+
+              <text x="24" y="28" font-size="15" font-weight="800" fill="#0f172a">共享底层机制：JSON/Schema SPI 双模装配 · 上下文传播边界 · 三层错误语义</text>
+
+              <!-- Top Row: JSON SPI & Schema Validation -->
+              <rect x="20" y="48" width="1080" height="220" rx="12" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5" />
+              <text x="36" y="72" font-size="13" font-weight="800" fill="#b45309">机制 A · JSON 序列化抽象与 Schema 校验双模加载（JVM ServiceLoader + OSGi SCR）</text>
+
+              <rect x="38" y="88" width="210" height="160" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.5" />
+              <text x="50" y="110" font-size="12" font-weight="700" fill="#92400e">McpJsonDefaults</text>
+              <text x="50" y="130" font-size="10.8" fill="#475569">• getMapper()</text>
+              <text x="50" y="148" font-size="10.8" fill="#475569">• getSchemaValidator()</text>
+              <text x="50" y="170" font-size="10.5" fill="#78350f">委托给 McpServiceLoader&lt;S, R&gt;</text>
+              <text x="50" y="188" font-size="10.5" fill="#78350f">缓存首个发现的 Supplier 及产物</text>
+              <text x="50" y="206" font-size="10.2" fill="#b91c1c">⚠ 勿依赖多个 provider 的</text>
+              <text x="50" y="222" font-size="10.2" fill="#b91c1c">  classpath 顺序做版本切换</text>
+
+              <rect x="284" y="88" width="236" height="72" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.4" />
+              <text x="296" y="109" font-size="11.5" font-weight="700" fill="#1d4ed8">普通 JVM：Java SPI</text>
+              <text x="296" y="128" font-size="10.5" fill="#475569">ServiceLoader.load(Supplier.class)</text>
+              <text x="296" y="145" font-size="10.3" fill="#64748b">读取 META-INF/services/* 配置</text>
+
+              <rect x="284" y="176" width="236" height="72" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4" />
+              <text x="296" y="197" font-size="11.5" font-weight="700" fill="#6d28d9">OSGi 容器：SCR 注入</text>
+              <text x="296" y="216" font-size="10.5" fill="#475569">setSupplier() / unsetSupplier()</text>
+              <text x="296" y="233" font-size="10.3" fill="#64748b">bnd 生成 OSGI-INF/*.xml 清空并刷新缓存</text>
+
+              <rect x="556" y="88" width="244" height="160" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.5" />
+              <text x="568" y="110" font-size="12" font-weight="700" fill="#065f46">McpJsonMapper + TypeRef&lt;T&gt;</text>
+              <text x="568" y="130" font-size="10.6" fill="#475569">• Jackson 3 (默认) / Jackson 2</text>
+              <text x="568" y="148" font-size="10.6" fill="#475569">• Super Type Token 匿名子类保留泛型：</text>
+              <text x="568" y="166" font-size="10.3" font-family="monospace" fill="#047857">new TypeRef&lt;List&lt;Tool&gt;&gt;(){}</text>
+              <text x="568" y="186" font-size="10.6" fill="#475569">• convertValue(Map, TypeRef) 完成</text>
+              <text x="568" y="202" font-size="10.6" fill="#475569">  JSON-RPC params/result 二次绑定</text>
+              <text x="568" y="222" font-size="10.3" fill="#64748b">• @JsonInclude(NON_ABSENT) + ignoreUnknown</text>
+
+              <rect x="824" y="88" width="258" height="160" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.5" />
+              <text x="836" y="110" font-size="12" font-weight="700" fill="#991b1b">JsonSchemaValidator（双层校验）</text>
+              <text x="836" y="132" font-size="10.8" font-weight="700" fill="#1e293b">1. validateSchema()（SEP-1613 元校验）</text>
+              <text x="836" y="149" font-size="10.3" fill="#475569">构建/注册 Tool 时校验 inputSchema 是否符合</text>
+              <text x="836" y="164" font-size="10.3" fill="#475569">JSON Schema 2020-12（声明其它 $schema 则放行）</text>
+              <text x="836" y="190" font-size="10.8" font-weight="700" fill="#1e293b">2. validate()（运行时数据校验）</text>
+              <text x="836" y="207" font-size="10.3" fill="#475569">• 服务端校验 tools/call 参数 → ToolInputValidator</text>
+              <text x="836" y="223" font-size="10.3" fill="#475569">• 客户端校验 structuredContent (outputSchema)</text>
+
+              <line x1="248" y1="124" x2="282" y2="124" stroke="#475569" stroke-width="1.5" marker-end="url(#arr4)" />
+              <line x1="248" y1="212" x2="282" y2="212" stroke="#475569" stroke-width="1.5" marker-end="url(#arr4)" />
+              <line x1="520" y1="124" x2="554" y2="144" stroke="#475569" stroke-width="1.5" marker-end="url(#arr4)" />
+              <line x1="520" y1="212" x2="554" y2="188" stroke="#475569" stroke-width="1.5" marker-end="url(#arr4)" />
+              <line x1="800" y1="168" x2="822" y2="168" stroke="#475569" stroke-width="1.5" marker-end="url(#arr4)" />
+
+              <!-- Bottom Left: Context Propagation -->
+              <rect x="20" y="290" width="520" height="250" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+              <text x="36" y="314" font-size="13" font-weight="800" fill="#1d4ed8">机制 B · 本地传输上下文 vs 线上 _meta（切勿混淆！）</text>
+
+              <rect x="38" y="330" width="484" height="90" rx="8" fill="#ffffff" stroke="#3b82f6" />
+              <text x="50" y="350" font-size="11.8" font-weight="700" fill="#1e40af">McpTransportContext（进程内本地上下文，绝不直接上链）</text>
+              <text x="50" y="369" font-size="10.6" fill="#475569">• 客户端：Sync 在调用线程执行 transportContextProvider → contextWrite 进 Reactor 链</text>
+              <text x="50" y="386" font-size="10.6" fill="#475569">• 服务端：McpTransportContextExtractor 从 HttpServletRequest 提取认证主体/Tracing</text>
+              <text x="50" y="403" font-size="10.6" fill="#2563eb">• DefaultMcpTransportContext 浅拷贝 Map；OverlayMcpTransportContext 支持叠加覆盖</text>
+
+              <rect x="38" y="434" width="484" height="90" rx="8" fill="#ffffff" stroke="#10b981" />
+              <text x="50" y="454" font-size="11.8" font-weight="700" fill="#065f46">Wire _meta（跨网络 JSON-RPC 协议元数据）</text>
+              <text x="50" y="473" font-size="10.6" fill="#475569">• Legacy：携带 progressToken、分页附加元数据</text>
+              <text x="50" y="490" font-size="10.6" fill="#475569">• Modern：每个请求都携带 protocolVersion、clientCapabilities、clientInfo 及自定义 meta</text>
+              <text x="50" y="507" font-size="10.6" fill="#059669">• 线程提示：异步链路切线程后 ThreadLocal 失效；Modern Servlet handleBlocking 是特例</text>
+
+              <!-- Bottom Right: 3-Layer Error Model -->
+              <rect x="560" y="290" width="540" height="250" rx="12" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5" />
+              <text x="576" y="314" font-size="13" font-weight="800" fill="#991b1b">机制 C · 三层错误语义模型（排障与异常处理黄金法则）</text>
+
+              <rect x="578" y="330" width="504" height="58" rx="8" fill="#ffffff" stroke="#ef4444" stroke-width="1.5" />
+              <text x="590" y="350" font-size="11.5" font-weight="800" fill="#b91c1c">第 1 层：传输 / 本地执行异常（未拿到协议响应）</text>
+              <text x="590" y="369" font-size="10.5" fill="#475569">断连、HTTP 401/403/404、超时、流关闭 → McpTransportException / McpTimeoutException / Reactor onError</text>
+
+              <rect x="578" y="398" width="504" height="58" rx="8" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5" />
+              <text x="590" y="418" font-size="11.5" font-weight="800" fill="#b45309">第 2 层：JSON-RPC 协议级错误（response.error 非空）</text>
+              <text x="590" y="437" font-size="10.5" fill="#475569">未知方法、未知工具名(INVALID_PARAMS)、协议版本不支持、状态验签失败 → McpError / McpException</text>
+
+              <rect x="578" y="466" width="504" height="58" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.5" />
+              <text x="590" y="486" font-size="11.5" font-weight="800" fill="#065f46">第 3 层：工具业务级失败（response.result 正常返回，但 isError=true）</text>
+              <text x="590" y="505" font-size="10.5" fill="#475569">ToolInputValidator 参数校验失败、工具内部业务报错 → CallToolResult(isError=true)，便于 LLM 自我纠错</text>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Legacy vs Modern Comparison -->
+      <section id="comparison">
+        <div class="section-header">
+          <h2><span class="sec-num">3</span>Legacy API vs Modern API 深度对照矩阵</h2>
+          <span class="pill pill-amber">同名类必须连同包名一起区分！</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 150px;">架构维度</th>
+                <th style="width: 42%;">Legacy API（传统有会话架构）</th>
+                <th style="width: 43%;">Modern API（2026-07-28 无会话架构）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>包路径</strong></td>
+                <td><code>io.modelcontextprotocol.{client, server, spec}</code></td>
+                <td><code>io.modelcontextprotocol.modern.{client, server, ...}</code></td>
+              </tr>
+              <tr>
+                <td><strong>支持协议版本</strong></td>
+                <td><code>2024-11-05</code>、<code>2025-03-26</code>、<code>2025-06-18</code>、<code>2025-11-25</code>（见 <code>ProtocolVersions</code>）</td>
+                <td>默认 <code>2026-07-28</code>（可通过 <code>supportedVersions(...)</code> 扩展）</td>
+              </tr>
+              <tr>
+                <td><strong>数据模型组织</strong></td>
+                <td><code>spec.McpSchema</code> 一个超大文件同时包含 JSON-RPC 信封与业务实体</td>
+                <td><code>modern.JsonRpc</code>（协议信封）与 <code>modern.McpSchema</code>（业务实体）彻底分离</td>
+              </tr>
+              <tr>
+                <td><strong>启动与握手</strong></td>
+                <td>必须先完成 <code>initialize</code> 请求 + <code>notifications/initialized</code> 通知（由 <code>LifecycleInitializer</code> 管理）</td>
+                <td><strong>无握手！</strong> <code>build()</code> 零网络 I/O；每次请求都在 <code>_meta</code> 携带版本与客户端能力；可选调用 <code>server/discover</code></td>
+              </tr>
+              <tr>
+                <td><strong>会话与扩展性</strong></td>
+                <td>有状态 Session（<code>McpClientSession</code> / <code>McpServerSession</code> / <code>McpStreamableServerSession</code>），多节点需粘性会话（Stateless 变体除外）</td>
+                <td>完全无会话（Sessionless），任意集群实例可处理任意请求，天然水平扩展</td>
+              </tr>
+              <tr>
+                <td><strong>客户端编程模型</strong></td>
+                <td><code>McpSyncClient</code> 包装 <code>McpAsyncClient</code> 并 <code>.block()</code>；客户端关闭会顺带关闭其 transport</td>
+                <td>客户端不可变、线程安全、创建廉价（可按用户每人一实例）；请求采用不可变 Spec 链式构造；<strong>多 Client 共享无状态 Transport</strong>，由创建者负责关闭</td>
+              </tr>
+              <tr>
+                <td><strong>服务端能力注册</strong></td>
+                <td>注册 <code>ToolSpecification</code> / <code>ResourceSpecification</code> 到 SDK 内部内存表（<code>CopyOnWriteArrayList</code>）</td>
+                <td><strong>Feature + Repository 模式</strong>：<code>ToolsFeature</code> 等委托给业务实现的 <code>McpSyncToolRepository</code> / <code>McpAsyncToolRepository</code>，天然支持多租户、动态过滤与分页</td>
+              </tr>
+              <tr>
+                <td><strong>服务端要求额外输入</strong></td>
+                <td>通过 <code>McpAsyncServerExchange</code> 发起双向反向 RPC（Sampling、Form/URL Elicitation、Roots）</td>
+                <td><strong>MRTR 多轮往返</strong>：服务端返回 <code>InputRequiredResult</code> + HMAC 签名 <code>requestState</code>，客户端本地收集后带答案重试（不支持 Sampling/Roots/Logging）</td>
+              </tr>
+              <tr>
+                <td><strong>同步线程模型</strong></td>
+                <td>同步 handler 通过 <code>McpServerFeatures</code> 默认切到 Reactor <code>Schedulers.boundedElastic()</code></td>
+                <td>Servlet 普通请求走 <code>handleBlocking</code> + <code>SyncAdapters</code>，同步回调<strong>留在 Servlet 容器线程</strong>，<code>ThreadLocal</code>（如 Spring SecurityContext）可直接工作</td>
+              </tr>
+              <tr>
+                <td><strong>响应流式化</strong></td>
+                <td>Streamable HTTP 视配置与场景返回 JSON 或 SSE</td>
+                <td><code>McpSyncResponse.result(...)</code> 走普通 <code>application/json</code>；仅当返回 <code>streaming(notifier -> ...)</code> 才升级为 SSE 流</td>
+              </tr>
+              <tr>
+                <td><strong>变更通知与订阅</strong></td>
+                <td>通过现有会话下行发送 <code>notifications/tools/list_changed</code> 等</td>
+                <td>专门的 <code>SubscriptionsFeature</code> + <code>McpChangeBroadcaster</code> + <code>subscriptions/listen</code> 长流，与普通无状态 RPC 分离</td>
+              </tr>
+              <tr>
+                <td><strong>请求头与参数映射</strong></td>
+                <td>通过 <code>McpSyncHttpClientRequestCustomizer</code> 自定义 HTTP 头</td>
+                <td>额外支持 <code>ToolParamHeaders</code> / <code>McpHeaderMirror</code> / <code>ParamHeaderValidator</code>，将工具参数声明式镜像为 <code>Mcp-*</code> HTTP 头</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 4: Detailed 8-Stage Learning Plan -->
+      <section id="study-plan">
+        <div class="section-header">
+          <h2><span class="sec-num">4</span>系统化源码深度学习计划（8 阶段 · 精细到知识点与断点）</h2>
+          <span class="pill pill-green">勾选复选框可实时追踪进度（localStorage 持久化）</span>
+        </div>
+
+        <div class="plan-controls">
+          <div class="filter-pills">
+            <button class="filter-btn active" data-filter="all" type="button">全部 8 个阶段</button>
+            <button class="filter-btn" data-filter="shared" type="button">基础与底层设施（阶段 0-2）</button>
+            <button class="filter-btn" data-filter="legacy" type="button">Legacy 主线（阶段 3-5）</button>
+            <button class="filter-btn" data-filter="modern" type="button">Modern 主线（阶段 6-7）</button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn-sm" id="expandAll" type="button">全部展开</button>
+            <button class="btn-sm" id="collapseAll" type="button">全部折叠</button>
+          </div>
+        </div>
+
+        <!-- ==================== PHASE 0 ==================== -->
+        <article class="phase-card" id="phase-0" data-track="shared" data-phase="0">
+          <div class="phase-header">
+            <div class="phase-header-left">
+              <span class="phase-badge shared">阶段 0</span>
+              <span class="phase-title">前置知识储备与本地源码调试环境搭建</span>
+            </div>
+            <div class="phase-meta">
+              <span>⏱ 建议 2~3 天</span>
+              <span>⭐ 入门必经</span>
+              <span class="pill pill-amber" data-phase-stat="0">0/0 完成</span>
+            </div>
+          </div>
+          <div class="phase-body">
+            <div class="phase-summary-grid">
+              <div class="summary-box">
+                <h4>🎯 阶段目标</h4>
+                打通阅读本仓库所需的 Java 17、JSON-RPC 2.0、MCP 规范演进与 Project Reactor 最小必要知识集，确保本地可用 JDK 17+ 编译并运行单测。
+              </div>
+              <div class="summary-box">
+                <h4>✅ 验收标准（Milestone）</h4>
+                能在 IDEA 中成功导入项目、执行 <code>.\mvnw.cmd -pl mcp-core -am test -Dtest=McpClientSessionTests</code> 绿灯通过，并能口述 Reactor 中 <code>defer</code>/<code>flatMap</code>/<code>MonoSink</code> 的执行时机。
+              </div>
+            </div>
+
+            <h3>必须掌握的核心知识点</h3>
+            <div class="topic-list">
+              <div class="topic-item" data-topic-id="p0-t1">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">1. Java 17+ 核心语法与并发原语</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>Java <code>record</code> 与紧凑构造器（Compact Constructor）</strong>：理解 <code>McpSchema</code> 大量使用 <code>record</code> 表达不可变协议消息，并在紧凑构造器中做非空断言与字段归一化的设计。</li>
+                    <li><strong>无锁并发原语</strong>：<code>AtomicReference</code>（CAS 竞态选主）、<code>AtomicLong</code>、<code>ConcurrentHashMap</code>、<code>CopyOnWriteArrayList</code>、<code>volatile</code>。</li>
+                    <li><strong>JDK 11+ <code>java.net.http.HttpClient</code></strong>：理解异步请求 <code>sendAsync</code>、<code>BodyHandlers.fromLineSubscriber</code>（SSE 逐行流式读取）与 <code>Flow.Subscriber</code> 背压机制。</li>
+                    <li><strong>JSpecify <code>@Nullable</code></strong>：理解项目中使用 JSpecify 标注空安全契约的方式。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p0-t2">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">2. MCP 协议核心概念与 JSON-RPC 2.0 基础</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>JSON-RPC 2.0 三种消息</strong>：Request（带 <code>id</code> + <code>method</code>）、Response（带同 <code>id</code> + <code>result</code> 或 <code>error</code> 二选一）、Notification（无 <code>id</code>，发后即忘）。</li>
+                    <li><strong>MCP 六大原语</strong>：Server 侧提供 <code>Tools</code>（模型可控）、<code>Resources</code>（应用可控）、<code>Prompts</code>（用户可控）、<code>Completions</code>；Client 侧提供 <code>Roots</code>、<code>Sampling</code>、<code>Elicitation</code>。</li>
+                    <li><strong>协议版本演进脉络</strong>：<code>2024-11-05</code>（HTTP+SSE）→ <code>2025-03-26</code>（引入 Streamable HTTP）→ <code>2025-06-18</code> / <code>2025-11-25</code>（Elicitation、URL 引导 SEP-1036、Schema 2020-12 SEP-1613）→ <code>2026-07-28</code>（去会话、去握手、MRTR）。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p0-t3">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">3. Project Reactor 源码阅读最小必要集（不必先啃完 Reactor 全书）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>冷发布（Cold Publisher）与订阅驱动</strong>：<code>Mono&lt;T&gt;</code> / <code>Flux&lt;T&gt;</code> 只是组装流水线，不 <code>subscribe()</code> 或 <code>block()</code> 不会真正执行。</li>
+                    <li><strong><code>Mono.defer</code> / <code>Mono.deferContextual</code></strong>：将逻辑推迟到每次订阅时执行，并读取下游传入的 <code>ContextView</code>。</li>
+                    <li><strong><code>Mono.create(MonoSink)</code> 与 <code>Sinks.One</code> / <code>Sinks.Many</code></strong>：桥接命令式异步回调（例如把网络回包路由回等待中的 <code>MonoSink.success(resp)</code>）。</li>
+                    <li><strong>调度器（Scheduler）</strong>：<code>subscribeOn(Schedulers.boundedElastic())</code> 隔离阻塞 I/O，<code>publishOn</code> 切换下游线程。</li>
+                    <li><strong><code>contextWrite</code> 传播方向</strong>：Reactor Context 是<strong>自底向上（从订阅者向数据源）</strong>传播的，这与传统 ThreadLocal 截然不同！</li>
+                  </ul>
+                  <div class="pitfall">⚠️ <strong>避坑点</strong>：并不是所有返回 <code>Mono</code> 的方法都没有即时副作用！例如 <code>StdioClientTransport.sendMessage</code> 在方法调用时就尝试向队列投递，<code>McpClientSession.sendRequest</code> 在调用时就生成了 requestId。</div>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p0-t4">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">4. Maven Wrapper、代码格式化校验与测试环境</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li>理解根 <code>pom.xml</code> 绑定了 <code>spring-javaformat-maven-plugin</code> 到 <code>validate</code> 阶段（格式不合直接阻断编译/测试，用 <code>spring-javaformat:apply</code> 修复）。</li>
+                    <li>理解 <code>mvn test</code> 完整测试依赖 Docker（Testcontainers/Toxiproxy）和 <code>npx</code>，但精读源码时可先定向跑纯 JVM 单元测试。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-two-col">
+              <div class="sub-card">
+                <h4>📂 本阶段必读文档</h4>
+                <ul>
+                  <li><code>README.md</code>（架构决策 4 大权衡）</li>
+                  <li><code>MIGRATION-2.0.md</code>（2.0 架构与 Schema 重大演进）</li>
+                  <li><code>docs/source-reading-guide.zh-CN.md</code>（仓库自带中文导读）</li>
+                </ul>
+              </div>
+              <div class="sub-card">
+                <h4>🧪 动手验证命令</h4>
+                <pre><code>.\mvnw.cmd -version
+.\mvnw.cmd -pl mcp-core,mcp-json-jackson3 -am compile -DskipTests</code></pre>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ==================== PHASE 1 ==================== -->
+        <article class="phase-card" id="phase-1" data-track="shared" data-phase="1">
+          <div class="phase-header">
+            <div class="phase-header-left">
+              <span class="phase-badge shared">阶段 1</span>
+              <span class="phase-title">模块解耦架构、JSON SPI 装配与 JSON Schema 校验引擎</span>
+            </div>
+            <div class="phase-meta">
+              <span>⏱ 建议 2~3 天</span>
+              <span>⭐ 基础架构</span>
+              <span class="pill pill-amber" data-phase-stat="1">0/0 完成</span>
+            </div>
+          </div>
+          <div class="phase-body">
+            <div class="phase-summary-grid">
+              <div class="summary-box">
+                <h4>🎯 阶段目标</h4>
+                彻底理解 <code>mcp-core</code> 如何在不直接依赖 Jackson Databind 的前提下完成全链路 JSON 编解码与 JSON Schema 2020-12 校验，掌握 Java SPI + OSGi SCR 双模发现机制。
+              </div>
+              <div class="summary-box">
+                <h4>✅ 验收标准（Milestone）</h4>
+                能手画 <code>McpJsonDefaults → McpServiceLoader → Jackson3/2</code> 装配链路；能解释 <code>TypeRef</code> 如何绕过 Java 泛型擦除；能区分 <code>validateSchema</code> 与 <code>validate</code>。
+              </div>
+            </div>
+
+            <h3>必须掌握的核心知识点</h3>
+            <div class="topic-list">
+              <div class="topic-item" data-topic-id="p1-t1">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">1. 依赖反转与 SPI / OSGi SCR 双模加载（McpJsonDefaults + McpServiceLoader）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>为什么 <code>mcp-core</code> 只引入 <code>jackson-annotations</code></strong>：让 <code>McpSchema</code> 声明注解元数据，而把真正的序列化引擎（Jackson 2 / Jackson 3 / 自定义库）延迟到运行时装配。</li>
+                    <li><strong><code>McpServiceLoader&lt;S, R&gt;</code> 的双重路径</strong>：普通 JVM 走 <code>ServiceLoader.load(type).findFirst()</code> 读取 <code>META-INF/services</code>；OSGi 环境由 Declarative Services (SCR) 调用 <code>setSupplier</code> / <code>unsetSupplier</code> 动态绑定并重置缓存。</li>
+                    <li><strong>循环依赖消除</strong>：理解 <code>mcp-core ← mcp-json-jackson3</code> 的单向依赖为何迫使集成测试独立抽取到 <code>mcp-test</code> 模块。</li>
+                  </ul>
+                  <div class="pitfall">⚠️ <strong>避坑点</strong>：<code>McpServiceLoader</code> 只取 <code>findFirst()</code> 并缓存，Classpath 中同时引入 <code>jackson2</code> 和 <code>jackson3</code> 属于未定义顺序，不可靠它切换版本。</div>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p1-t2">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">2. Super Type Token 模式（TypeRef&lt;T&gt;）与 convertValue 二次反序列化</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>Java 泛型擦除难题</strong>：<code>List.class</code> 丢失元素类型，<code>McpJsonMapper</code> 如何借助匿名子类 <code>new TypeRef&lt;List&lt;Tool&gt;&gt;(){}</code> + <code>getGenericSuperclass()</code> 反射获取 <code>ParameterizedType</code>？</li>
+                    <li><strong>两阶段反序列化模式</strong>：JSON-RPC 信封的 <code>params</code> 和 <code>result</code> 都是 <code>Object</code>，第一阶段解码为 <code>Map</code>，第二阶段按具体方法调用 <code>convertValue(obj, TypeRef)</code> 转为强类型对象。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p1-t3">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">3. Jackson 2 vs Jackson 3 实现差异与 JSON Schema 2020-12 校验</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>包名与不可变构建器变化</strong>：对比 <code>mcp-json-jackson2</code>（<code>com.fasterxml.jackson.databind.ObjectMapper</code>）与 <code>mcp-json-jackson3</code>（<code>tools.jackson.databind.json.JsonMapper</code>）。</li>
+                    <li><strong>两类完全不同的 Schema 校验</strong>：
+                      <code>validateSchema(Map)</code> 校验“规则文档本身是否合法”（遵循 SEP-1613，默认对照 JSON Schema 2020-12 元模式，若显式声明其他 <code>$schema</code> 则跳过）；
+                      <code>validate(schema, data)</code> 校验“具体工具入参/出参是否符合规则”。</li>
+                    <li><strong>字符串入参细节</strong>：默认实现把 <code>String</code> 参数当 JSON 文本解析而非 JSON 字符串值。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-two-col">
+              <div class="sub-card">
+                <h4>📂 精读源码清单</h4>
+                <ul>
+                  <li><code>mcp-core/.../json/McpJsonMapper.java</code> &amp; <code>TypeRef.java</code></li>
+                  <li><code>mcp-core/.../json/McpJsonDefaults.java</code></li>
+                  <li><code>mcp-core/.../util/McpServiceLoader.java</code></li>
+                  <li><code>mcp-core/.../json/schema/JsonSchemaValidator.java</code></li>
+                  <li><code>mcp-json-jackson3/.../JacksonMcpJsonMapper.java</code></li>
+                  <li><code>mcp-json-jackson3/.../DefaultJsonSchemaValidator.java</code></li>
+                  <li><code>mcp/src/main/java/module-info.java</code></li>
+                </ul>
+              </div>
+              <div class="sub-card">
+                <h4>🧪 调试与测试入口</h4>
+                <ul>
+                  <li>在 <code>McpJsonDefaults.getMapper()</code> 设断点，观察首次访问如何触发 <code>ServiceLoader</code>。</li>
+                  <li>对照运行 Jackson 3（默认）与 Jackson 2 Profile 测试：</li>
+                </ul>
+                <pre><code>.\mvnw.cmd -pl mcp-test -am -Pjackson2 test -Dtest=McpSchemaTests</code></pre>
+              </div>
+            </div>
+
+            <details class="quiz">
+              <summary>🧠 阶段 1 自测题：为什么 mcp-core 的 pom.xml 里配置了 bnd-maven-plugin？</summary>
+              <div class="quiz-ans">
+                为了支持 OSGi 模块化运行时！<code>bnd-maven-plugin</code> 会生成 OSGi Manifest（如将 <code>jakarta.*</code> 标为 <code>resolution:=optional</code>，避免无 Servlet 环境启动失败），并声明 <code>OSGI-INF/io.modelcontextprotocol.json.McpJsonDefaults.xml</code>，让 OSGi SCR 在 bundle 激活时自动注入 Jackson 2/3 Supplier。
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <!-- ==================== PHASE 2 ==================== -->
+        <article class="phase-card" id="phase-2" data-track="shared" data-phase="2">
+          <div class="phase-header">
+            <div class="phase-header-left">
+              <span class="phase-badge shared">阶段 2</span>
+              <span class="phase-title">协议数据模型（spec.McpSchema）、线缆演进规则与错误语义</span>
+            </div>
+            <div class="phase-meta">
+              <span>⏱ 建议 2~3 天</span>
+              <span>⭐ 核心模型</span>
+              <span class="pill pill-amber" data-phase-stat="2">0/0 完成</span>
+            </div>
+          </div>
+          <div class="phase-body">
+            <div class="phase-summary-grid">
+              <div class="summary-box">
+                <h4>🎯 阶段目标</h4>
+                不要从第 1 行线性通读几千行的 <code>McpSchema.java</code>！掌握它的结构分区、JSON-RPC 识别算法、多态反序列化策略、2.0 构造器严格校验 vs 线缆宽容兼容设计。
+              </div>
+              <div class="summary-box">
+                <h4>✅ 验收标准（Milestone）</h4>
+                能手写合法的 <code>tools/call</code> 请求/响应 JSON；能讲清为何 Java 构造抛异常而 JSON 反序列化补默认值；能准确区分 <code>Content</code> 与 <code>ResourceContents</code> 的多态识别机制。
+              </div>
+            </div>
+
+            <h3>必须掌握的核心知识点</h3>
+            <div class="topic-list">
+              <div class="topic-item" data-topic-id="p2-t1">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">1. JSON-RPC 信封识别与不变量保护（deserializeJsonRpcMessage）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>分类规则</strong>：同时有 <code>method</code> 和 <code>id</code> → <code>JSONRPCRequest</code>；只有 <code>method</code> 无 <code>id</code> → <code>JSONRPCNotification</code>；有 <code>result</code> 或 <code>error</code> → <code>JSONRPCResponse</code>。</li>
+                    <li><strong>2.0 新增不变量</strong>：<code>JSONRPCResponse</code> 紧凑构造器强制要求 <code>result</code> 与 <code>error</code> <strong>恰有一个非 null</strong>，并提供 <code>JSONRPCResponse.result(id, res)</code> / <code>.error(id, err)</code> 静态工厂，消除重复传入 <code>"2.0"</code>。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p2-t2">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">2. 严进宽出的线缆演进哲学（Compact Constructor vs @JsonCreator fromJson）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>Java 代码构造（严）</strong>：所有 MCP 规范必填字段在 <code>record</code> 紧凑构造器中执行 <code>Assert.notNull</code> / 非空校验，并引入 Required-first Builder（如 <code>Tool.builder(name, inputSchema)</code>），尽早暴露编码错误。</li>
+                    <li><strong>网络 JSON 反序列化（宽）</strong>：通过 <code>@JsonCreator fromJson(...)</code> 工厂对缺失的必填字段填充安全默认值（<code>""</code> / <code>[]</code> / <code>INFO</code> 等）并打印 <code>WARN</code> 日志，保证与不规范第三方实现的互操作性（<code>JSONRPCError</code> 除外，仍严格失败）。</li>
+                    <li><strong>向前兼容</strong>：统一使用 <code>@JsonInclude(NON_ABSENT)</code> 与 <code>@JsonIgnoreProperties(ignoreUnknown = true)</code>，忽略高版本新增字段。</li>
+                    <li><strong>为什么 2.0 移除了 <code>sealed interface</code></strong>：移除 <code>JSONRPCMessage</code>、<code>Content</code> 等的 <code>sealed</code> 修饰以提升扩展灵活性（但也意味着外部 <code>switch</code> 需补 <code>default</code>）。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p2-t3">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">3. 多态模型反序列化：@JsonTypeInfo vs 字段推断</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>显式鉴别器（<code>@JsonTypeInfo</code>）</strong>：<code>Content</code>（<code>text</code>/<code>image</code>/<code>audio</code>/<code>resource</code>/<code>resource_link</code>）和 <code>CompleteReference</code>（<code>ref/prompt</code>/<code>ref/resource</code>）靠 <code>type</code> 字段分发；注意 <code>Content.type()</code> 标了 <code>@JsonIgnore</code> 避免写出重复字段。</li>
+                    <li><strong>隐式字段推断</strong>：<code>ResourceContents</code> 没有 <code>type</code> 字段，依据 JSON 中存在 <code>text</code> 还是 <code>blob</code> 推断 <code>TextResourceContents</code> / <code>BlobResourceContents</code>。</li>
+                    <li><strong><code>Tool.inputSchema</code> 演进</strong>：2.0 将其从窄 <code>JsonSchema</code> record 改为 <code>Map&lt;String, Object&gt;</code>，完整保留 <code>$ref</code>、<code>unevaluatedProperties</code> 等方言关键字。</li>
+                    <li><strong><code>ElicitRequest</code> 拆分</strong>：为支持 URL Elicitation（SEP-1036），拆为接口 <code>ElicitRequest</code> + <code>ElicitFormRequest</code> + <code>ElicitUrlRequest</code>。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p2-t4">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">4. 三层错误模型与结构化输出（content vs structuredContent）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li>掌握图 4 中的三层错误区分（传输异常 vs JSON-RPC <code>McpError</code> vs 工具业务 <code>CallToolResult.isError=true</code>）。</li>
+                    <li>理解 <code>CallToolResult</code> 同时提供面向 LLM 阅读的 <code>content</code> 与面向程序消费的 <code>structuredContent</code>（配合 <code>Tool.outputSchema</code> 校验）。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-two-col">
+              <div class="sub-card">
+                <h4>📂 精读源码清单（按跳转顺序）</h4>
+                <ul>
+                  <li><code>spec/McpSchema.java</code>：<code>deserializeJsonRpcMessage</code> → 3 类信封 → <code>InitializeRequest/Result</code> → <code>Tool/CallToolRequest/Result</code> → <code>Content</code> &amp; <code>ResourceContents</code></li>
+                  <li><code>spec/McpError.java</code> &amp; <code>spec/ProtocolVersions.java</code></li>
+                  <li><code>CONTRIBUTING.md</code>（“Evolving wire-serialized records” 章节）</li>
+                </ul>
+              </div>
+              <div class="sub-card">
+                <h4>🧪 配套测试入口</h4>
+                <pre><code>.\mvnw.cmd -pl mcp-test -am test -Dtest=JsonRpcDispatchTests,SchemaEvolutionTests,ContentJsonTests</code></pre>
+              </div>
+            </div>
+
+            <details class="quiz">
+              <summary>🧠 阶段 2 自测题：工具名称不存在 vs 工具入参不符合 inputSchema，为什么走两条不同的错误路径？</summary>
+              <div class="quiz-ans">
+                未知工具名属于协议调用参数错误，直接返回 JSON-RPC 层错误 <code>INVALID_PARAMS</code>（客户端收到 <code>McpError</code> 异常）；而工具存在但入参不符合 Schema 属于工具执行/使用错误，服务端返回正常的 JSON-RPC result，其中 <code>CallToolResult.isError = true</code> 并附带人类/模型可读的错误说明，以便大模型根据提示修正参数后再次调用工具。
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <!-- ==================== PHASE 3 ==================== -->
+        <article class="phase-card" id="phase-3" data-track="legacy" data-phase="3">
+          <div class="phase-header">
+            <div class="phase-header-left">
+              <span class="phase-badge legacy">阶段 3</span>
+              <span class="phase-title">Legacy 客户端核心：门面模式、CAS 单飞握手与 Session 关联</span>
+            </div>
+            <div class="phase-meta">
+              <span>⏱ 建议 3~4 天</span>
+              <span>🔥 核心重点</span>
+              <span class="pill pill-purple" data-phase-stat="3">0/0 完成</span>
+            </div>
+          </div>
+          <div class="phase-body">
+            <div class="phase-summary-grid">
+              <div class="summary-box">
+                <h4>🎯 阶段目标</h4>
+                完整走通 Legacy 客户端从 <code>McpClient.sync(transport).build()</code> 到 <code>callTool()</code> 返回的全过程，精通高并发握手合并与请求-响应 ID 关联机制。
+              </div>
+              <div class="summary-box">
+                <h4>✅ 验收标准（Milestone）</h4>
+                能画出 <code>LifecycleInitializer</code> 并发抢锁与重试状态流转；能解释 <code>McpClientSession</code> 为什么必须“先 put pending 再发消息”以及超时清理的边界行为。
+              </div>
+            </div>
+
+            <h3>必须掌握的核心知识点</h3>
+            <div class="topic-list">
+              <div class="topic-item" data-topic-id="p3-t1">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">1. Builder 装配与 Sync Facade 委托设计（McpClient / McpSyncClient / McpClientFeatures）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>单一协议引擎</strong>：<code>McpSyncClient</code> 内部持有 <code>McpAsyncClient</code>，几乎所有方法都是 <code>withProvidedContext(delegate.xxx()).block()</code>，并非独立第二套实现。</li>
+                    <li><strong>同步回调适配</strong>：<code>McpClientFeatures.Async.fromSync(...)</code> 将用户注册的同步 Sampling / Elicitation / Notification 回调包装为异步函数。</li>
+                    <li><strong><code>build()</code> 零网络 I/O</strong>：构造客户端不等于已拿到服务端能力，能力协商发生在 <code>initialize()</code> 或首次业务调用。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p3-t2">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">2. 并发单飞握手引擎（LifecycleInitializer）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>原子状态收敛</strong>：<code>AtomicReference&lt;DefaultInitialization&gt; initializationRef</code> 通过 CAS 保证多个并发业务调用同时到达时，<strong>只有一个线程执行握手</strong>，其余线程订阅共享的 <code>Sinks.One</code> 等待同一份结果。</li>
+                    <li><strong>版本协商算法</strong>：取 <code>protocolVersions</code> 列表的<strong>最后一项</strong>（最新版本）发出 <code>initialize</code>；校验服务端返回版本是否在己方支持列表中（无需强制等于首选版），并把协商版本写入后续 Reactor Context。</li>
+                    <li><strong>两类独立超时</strong>：<code>initializationTimeout</code>（含 <code>postInitializationHook</code>，如拉取 tools outputSchema 缓存）与 <code>requestTimeout</code>（单次 RPC）。</li>
+                    <li><strong>会话失效自愈</strong>：遇到 <code>McpTransportSessionNotFoundException</code> 时清空 <code>initializationRef</code> 触发重新初始化。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p3-t3">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">3. 双向 JSON-RPC 分发与 ID 关联（McpClientSession）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>先登记后发送原则</strong>：<code>sendRequest</code> 在订阅时先把 <code>requestId → MonoSink</code> 放入 <code>pendingResponses</code>（<code>ConcurrentHashMap</code>），再调用 <code>transport.sendMessage</code>，防止极快返回（如本机 Stdio）造成响应丢失。</li>
+                    <li><strong>三分支入站分发</strong>：<code>handle(JSONRPCMessage)</code> 区分：
+                      ① <code>JSONRPCResponse</code> → <code>pendingResponses.remove(id)</code> 唤醒等待者；
+                      ② <code>JSONRPCRequest</code> → 查 <code>requestHandlers</code> 处理服务端反向请求（如 Sampling/Elicitation）并回写 Response；
+                      ③ <code>JSONRPCNotification</code> → 查 <code>notificationHandlers</code> 执行无回复通知。</li>
+                    <li><strong>优雅关闭与超时边界</strong>：<code>closeGracefully()</code> 遍历失败所有 <code>pendingResponses</code> 再关闭 transport；注意当前实现中<strong>请求超时只终止客户端等待，不会自动发 <code>notifications/cancelled</code> 给服务端</strong>，也不会在 cancel 回调里移除 pending 表项（由响应到达/发送失败/关闭清理）。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p3-t4">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">4. 客户端输出校验与 SEP-1034 Elicitation 默认值填充</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li>阅读 <code>McpAsyncClient.validateToolResult</code>：理解 <code>toolsOutputSchemaCache</code> 缓存机制，以及工具返回 <code>isError=true</code> 或关闭缓存时的跳过逻辑。</li>
+                    <li>阅读 <code>applyElicitationDefaults</code>（SEP-1034）：当客户端开启该选项且用户 Accept 表单时，自动从 <code>requestedSchema</code> 的 <code>default</code> 补全缺失键值。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-two-col">
+              <div class="sub-card">
+                <h4>📂 精读源码清单</h4>
+                <ul>
+                  <li><code>client/McpClient.java</code></li>
+                  <li><code>client/McpSyncClient.java</code> &amp; <code>client/McpAsyncClient.java</code></li>
+                  <li><code>client/McpClientFeatures.java</code></li>
+                  <li><code>client/LifecycleInitializer.java</code>（重点通读全类！）</li>
+                  <li><code>spec/McpClientSession.java</code>（重点通读全类！）</li>
+                </ul>
+              </div>
+              <div class="sub-card">
+                <h4>🐞 断点顺序 &amp; 定向测试</h4>
+                <ul>
+                  <li>断点链：<code>McpSyncClient.callTool</code> → <code>LifecycleInitializer.withInitialization</code> → <code>McpClientSession.sendRequest</code> → 入站 <code>handle</code> 分支。</li>
+                  <li>观察变量：<code>requestId</code>、<code>pendingResponses.size()</code>、<code>initializationRef</code>。</li>
+                </ul>
+                <pre><code>.\mvnw.cmd -pl mcp-core -am test -Dtest=McpClientSessionTests,McpSyncClientTest</code></pre>
+              </div>
+            </div>
+
+            <details class="quiz">
+              <summary>🧠 阶段 3 自测题：为什么 McpClientSession.sendRequest 的 ID 格式是 sessionPrefix + AtomicLong？</summary>
+              <div class="quiz-ans">
+                <code>sessionPrefix</code> 是 8 位随机 UUID 前缀，加上单调递增的 <code>AtomicLong</code>（如 <code>a1b2c3d4-1</code>）。这样在单会话内既无锁高效、又保证 ID 唯一，同时跨重连会话时极难与旧会话残留消息的 ID 冲突，且在日志抓包排障时能一眼辨认请求归属哪个会话实例。
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <!-- ==================== PHASE 4 ==================== -->
+        <article class="phase-card" id="phase-4" data-track="legacy" data-phase="4">
+          <div class="phase-header">
+            <div class="phase-header-left">
+              <span class="phase-badge legacy">阶段 4</span>
+              <span class="phase-title">Legacy 服务端架构：路由中心、三层会话体系与双向能力</span>
+            </div>
+            <div class="phase-meta">
+              <span>⏱ 建议 3~4 天</span>
+              <span>🔥 核心重点</span>
+              <span class="pill pill-purple" data-phase-stat="4">0/0 完成</span>
+            </div>
+          </div>
+          <div class="phase-body">
+            <div class="phase-summary-grid">
+              <div class="summary-box">
+                <h4>🎯 阶段目标</h4>
+                掌握 Legacy 服务端的 4 种形态（Stateful/Stateless × Sync/Async），深入理解 <code>McpAsyncServer</code> 路由表、<code>McpStreamableServerSession</code> 跨连接双向通信，以及工具校验与 URI 模板匹配。
+              </div>
+              <div class="summary-box">
+                <h4>✅ 验收标准（Milestone）</h4>
+                能从服务端接收到 HTTP POST 请求一路跟进到用户工具回调，再从回调通过 <code>McpAsyncServerExchange</code> 发起一次 Elicitation/Sampling 并接收回包。
+              </div>
+            </div>
+
+            <h3>必须掌握的核心知识点</h3>
+            <div class="topic-list">
+              <div class="topic-item" data-topic-id="p4-t1">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">1. 四种服务端装配形态与动态能力变更（McpServer / McpAsyncServer / McpStatelessAsyncServer）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>Stateful vs Stateless 区分</strong>：传统 <code>McpStatelessAsyncServer</code> 依然使用 <code>spec.McpSchema</code> 与 <code>DefaultMcpStatelessServerHandler</code>，<strong>不等同于 Modern 的 <code>modern.server.McpServer</code></strong>！它禁用了反向请求与会话状态，适用于无状态 HTTP Lambda/Serverless 场景。</li>
+                    <li><strong>能力派生与路由表构建</strong>：<code>McpAsyncServer</code> 按注册的 tools/resources/prompts 组装 <code>requestHandlers</code> 路由表；运行时调用 <code>addTool</code> / <code>removeTool</code> 会自动广播 <code>notifications/tools/list_changed</code>。</li>
+                    <li><strong>列表过滤器（ListFilter）</strong>：<code>McpAsyncListFilter</code> / <code>McpSyncListFilter</code> 允许按每个会话/传输上下文动态过滤可见的工具、资源与提示词列表。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p4-t2">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">2. 服务端 Session 双实现：McpServerSession vs McpStreamableServerSession</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong><code>McpServerSession</code></strong>：一对一绑定单条传输通道（适用于 Stdio 与旧 SSE），维护状态机 <code>STATE_UNINITIALIZED → INITIALIZING → INITIALIZED</code>，收到 <code>notifications/initialized</code> 后放行等待初始化的 Exchange。</li>
+                    <li><strong><code>McpStreamableServerSession</code></strong>：一对多管理多条 HTTP/SSE 流（<code>openStreams</code> 集合 + <code>listeningStreamRef</code> 独立 GET 监听流 + 每次 POST 响应流）。</li>
+                    <li><strong>跨流关联关键设计</strong>：<code>pendingRequests</code> 维护在 <strong>Session 级别</strong>而非单条 Stream 上！因为服务端在某条 POST SSE 流上发出反向请求后，客户端是通过<strong>另一条独立 HTTP POST</strong> 把响应送回 <code>accept(response)</code> 的。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p4-t3">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">3. ServerExchange 双向交互、工具校验与 RFC 6570 URI 模板</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong><code>McpAsyncServerExchange</code> / <code>McpSyncServerExchange</code></strong>：作为参数注入用户工具回调，封装了当前客户端能力（<code>getClientCapabilities()</code>）、传输上下文（<code>transportContext()</code>）以及反向调用入口（<code>createMessage</code>、<code>createElicitation</code>、<code>listRoots</code>、<code>loggingNotification</code>、<code>progressNotification</code>）。</li>
+                    <li><strong><code>ToolInputValidator</code> 与 <code>ToolNameValidator</code></strong>：在 <code>toolsCallRequestHandler</code> 中，先做 <code>convertValue</code>，查工具 Specification，再用 <code>ToolInputValidator</code> 校验入参合法性，失败则直接构造 <code>CallToolResult.isError=true</code> 短路返回。</li>
+                    <li><strong><code>DefaultMcpUriTemplateManager</code></strong>：实现资源模板（如 <code>file:///{path}</code>）的匹配与变量提取。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-two-col">
+              <div class="sub-card">
+                <h4>📂 精读源码清单</h4>
+                <ul>
+                  <li><code>server/McpServer.java</code> &amp; <code>server/McpServerFeatures.java</code></li>
+                  <li><code>server/McpAsyncServer.java</code>（重点读 <code>toolsCallRequestHandler</code> 与构造器）</li>
+                  <li><code>server/McpAsyncServerExchange.java</code></li>
+                  <li><code>spec/McpServerSession.java</code> &amp; <code>spec/McpStreamableServerSession.java</code></li>
+                  <li><code>server/DefaultMcpStatelessServerHandler.java</code></li>
+                  <li><code>util/ToolInputValidator.java</code> &amp; <code>util/DefaultMcpUriTemplateManager.java</code></li>
+                </ul>
+              </div>
+              <div class="sub-card">
+                <h4>🧪 配套测试入口</h4>
+                <pre><code>.\mvnw.cmd -pl mcp-core -am test -Dtest=ToolInputValidatorTests
+.\mvnw.cmd -pl mcp-test -am test -Dtest=ToolInputValidationIntegrationTests,McpSyncListFilteringIntegrationTests</code></pre>
+              </div>
+            </div>
+
+            <details class="quiz">
+              <summary>🧠 阶段 4 自测题：为什么 McpSyncServer 的同步工具回调默认在 boundedElastic 线程执行？这能保证同一客户端的多个请求串行吗？</summary>
+              <div class="quiz-ans">
+                <code>McpServerFeatures.Async.fromSync</code> 将同步阻塞回调包装到 <code>Schedulers.boundedElastic()</code>，目的是防止用户同步 I/O 阻塞 Reactor Netty/Servlet 异步事件线程。<strong>但它绝不意味着多个请求会串行执行</strong>——<code>boundedElastic</code> 是弹性线程池，多个并发请求会在不同工作线程上并行执行，业务代码仍需自行保证线程安全！
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <!-- ==================== PHASE 5 ==================== -->
+        <article class="phase-card" id="phase-5" data-track="legacy" data-phase="5">
+          <div class="phase-header">
+            <div class="phase-header-left">
+              <span class="phase-badge legacy">阶段 5</span>
+              <span class="phase-title">传输层深度剖析：Stdio / Streamable HTTP / SSE、安全防护与上下文传播</span>
+            </div>
+            <div class="phase-meta">
+              <span>⏱ 建议 4~5 天</span>
+              <span>🔥 工程精华</span>
+              <span class="pill pill-purple" data-phase-stat="5">0/0 完成</span>
+            </div>
+          </div>
+          <div class="phase-body">
+            <div class="phase-summary-grid">
+              <div class="summary-box">
+                <h4>🎯 阶段目标</h4>
+                横向对比 Stdio、Streamable HTTP 与已废弃 SSE 的两端实现，彻底理清“哪些归 Transport 管、哪些归 Session 管”，掌握 DNS Rebinding 防护、认证错误重试与心跳保活。
+              </div>
+              <div class="summary-box">
+                <h4>✅ 验收标准（Milestone）</h4>
+                能完整讲出 Streamable HTTP 中 POST / GET / DELETE 各自职责、断线重连 <code>Last-Event-ID</code> 与默认 <code>replay</code> 现状、<code>Origin/Host</code> 校验规则及 <code>McpTransportContext</code> 的跨线程传播路径。
+              </div>
+            </div>
+
+            <h3>必须掌握的核心知识点</h3>
+            <div class="topic-list">
+              <div class="topic-item" data-topic-id="p5-t1">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">1. Stdio 进程管道传输（StdioClientTransport / StdioServerTransportProvider）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>三通道隔离</strong>：<code>stdin</code> / <code>stdout</code> 严格承载按行分隔的 JSON-RPC 消息（NDJSON），日志必须走 <code>stderr</code>（客户端通过独立线程消费 <code>stderr</code> 回调），否则会污染协议流导致 JSON 解析崩溃。</li>
+                    <li><strong>读写调度器与子进程生命周期</strong>：客户端启动 <code>ProcessBuilder</code> 子进程，使用单线程 <code>Scheduler</code> 串行写 <code>stdin</code>、异步读 <code>stdout</code>，关闭时销毁子进程并释放调度器。</li>
+                    <li><strong>即时副作用注意</strong>：<code>StdioClientTransport.sendMessage</code> 在调用时即向 <code>outboundSink</code> 尝试 emit，阅读时需留意其背压/缓冲区行为。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p5-t2">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">2. Streamable HTTP 协议实现（HttpClientStreamableHttpTransport / HttpServletStreamableServerTransportProvider）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>HTTP 动词语义</strong>：
+                      <code>POST /mcp</code> 发送客户端请求/通知/反向响应（服务端按需回 <code>application/json</code>、<code>text/event-stream</code> 或 <code>202 Accepted</code>）；
+                      <code>GET /mcp</code> 建立服务端主动推送监听 SSE 流；
+                      <code>DELETE /mcp</code> 显式终止会话。</li>
+                    <li><strong>核心请求头</strong>：<code>Mcp-Session-Id</code>、<code>MCP-Protocol-Version</code>、<code>Accept: application/json, text/event-stream</code>、<code>Last-Event-ID</code>。</li>
+                    <li><strong>传输会话与流对象</strong>：阅读 <code>DefaultMcpTransportSession</code>（跟踪 sessionId 与订阅 Disposable）、<code>ClosedMcpTransportSession</code>、<code>MissingMcpTransportSession</code> 及 <code>DefaultMcpTransportStream</code>（解析 SSE 帧与事件游标）。</li>
+                    <li><strong>Resumability 重连与服务端回放真相</strong>：客户端保存 <code>lastEventId</code> 并在断线时发起重连，但必须两端连起来看——当前默认 <code>DefaultMcpStreamableServerSessionFactory</code> 创建的会话其 <code>replay</code> 返回空流（需自定义工厂才真正回放历史事件）。</li>
+                    <li><strong>心跳保活</strong>：<code>KeepAliveScheduler</code> 定期发送 ping/SSE 注释保活，防止反向代理（Nginx/ALB）静默掐断长连接。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p5-t3">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">3. 安全校验、请求定制与认证错误处理</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>服务端防 DNS Rebinding &amp; CSRF</strong>：阅读 <code>DefaultServerTransportSecurityValidator</code>——校验 <code>Origin</code>（非法返回 HTTP <code>403</code>）与 <code>Host</code>（非法返回 HTTP <code>421</code>），支持精确匹配与通配端口（如 <code>http://localhost:*</code>）。</li>
+                    <li><strong>客户端请求定制与 401/403 刷新重试</strong>：<code>McpSyncHttpClientRequestCustomizer</code> / <code>McpAsyncHttpClientRequestCustomizer</code>（注入 Bearer Token 等）+ <code>McpHttpClientTransportAuthorizationErrorHandler</code>（收到 401/403 时触发 OAuth2 令牌刷新并重试，配合 <code>HttpRequestSnapshot</code>）。</li>
+                    <li><strong>响应体大小限制</strong>：<code>ResponseBodyHandlers</code> 与 <code>MaxSizeExceededException</code> 防止恶意超大响应 OOM。</li>
+                    <li><strong>旧 SSE 安全校验</strong>：<code>DefaultSseMessageEndpointValidator</code> 防止服务端下发跨域恶意 message endpoint 导致 SSRF/凭证泄露。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p5-t4">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">4. McpTransportContext 与 Reactor Context 跨线程传播</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>客户端路径</strong>：同步客户端在业务线程执行 <code>transportContextProvider.get()</code>，再通过 <code>contextWrite</code> 注入到异步链路中，供 <code>RequestCustomizer</code> 在底层 I/O 线程读取（例如传递当前用户租户 ID/Token）。</li>
+                    <li><strong>服务端路径</strong>：Servlet 传输通过 <code>McpTransportContextExtractor</code> 从 <code>HttpServletRequest</code> 提取上下文，绑定到本次请求的 Reactor Context 与 <code>ServerExchange</code>。</li>
+                    <li><strong>不可变与叠加</strong>：阅读 <code>DefaultMcpTransportContext</code>（浅拷贝 Map）与 <code>OverlayMcpTransportContext</code>（无拷贝叠加覆盖层）。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-two-col">
+              <div class="sub-card">
+                <h4>📂 精读源码清单</h4>
+                <ul>
+                  <li><code>client/transport/StdioClientTransport.java</code> &amp; <code>server/transport/StdioServerTransportProvider.java</code></li>
+                  <li><code>client/transport/HttpClientStreamableHttpTransport.java</code></li>
+                  <li><code>server/transport/HttpServletStreamableServerTransportProvider.java</code></li>
+                  <li><code>spec/DefaultMcpTransportSession.java</code> &amp; <code>spec/DefaultMcpTransportStream.java</code></li>
+                  <li><code>server/transport/DefaultServerTransportSecurityValidator.java</code></li>
+                  <li><code>common/McpTransportContext.java</code> &amp; <code>util/KeepAliveScheduler.java</code></li>
+                </ul>
+              </div>
+              <div class="sub-card">
+                <h4>🧪 配套测试入口</h4>
+                <pre><code>.\mvnw.cmd -pl mcp-core -am test -Dtest=DefaultMcpTransportSessionTests
+.\mvnw.cmd -pl mcp-test -am test -Dtest=ServerTransportSecurityIntegrationTests,HttpServletStreamableIntegrationTests</code></pre>
+              </div>
+            </div>
+
+            <details class="quiz">
+              <summary>🧠 阶段 5 自测题：SSE 断线、服务端返回 404 (Session Not Found)、客户端调用 closeGracefully()，三者分别触发什么清理行为？</summary>
+              <div class="quiz-ans">
+                ① <strong>SSE 断线</strong>：仅触发 <code>DefaultMcpTransportStream</code> 级别的连接重建（携带 <code>Last-Event-ID</code>），<code>McpClientSession</code> 与协商能力保持不变；<br/>
+                ② <strong>服务端返回 404 Session Not Found</strong>：传输层抛出 <code>McpTransportSessionNotFoundException</code>，<code>LifecycleInitializer</code> 捕获后重置初始化状态并允许后续调用重新握手建立新会话；<br/>
+                ③ <strong><code>closeGracefully()</code></strong>：<code>McpClientSession</code> 立即以异常结束所有 <code>pendingResponses</code>，随后 <code>McpAsyncClient</code> 关闭 transport（发送 HTTP DELETE 结束远端会话、释放连接/调度器/子进程）。
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <!-- ==================== PHASE 6 ==================== -->
+        <article class="phase-card" id="phase-6" data-track="modern" data-phase="6">
+          <div class="phase-header">
+            <div class="phase-header-left">
+              <span class="phase-badge modern">阶段 6</span>
+              <span class="phase-title">Modern API (2026-07-28) 无会话架构、Feature/Repository 与线程边界</span>
+            </div>
+            <div class="phase-meta">
+              <span>⏱ 建议 3~4 天</span>
+              <span>🚀 面向未来</span>
+              <span class="pill pill-green" data-phase-stat="6">0/0 完成</span>
+            </div>
+          </div>
+          <div class="phase-body">
+            <div class="phase-summary-grid">
+              <div class="summary-box">
+                <h4>🎯 阶段目标</h4>
+                切换思维范式！理解 2026-07-28 规范为何彻底砍掉 Session 与握手，深入 Modern 客户端的不可变 Spec、共享 Transport、<code>_meta</code> 驱动与服务端的 Feature + Repository 架构。
+              </div>
+              <div class="summary-box">
+                <h4>✅ 验收标准（Milestone）</h4>
+                能从 <code>modern.client.McpClient</code> 一次 <code>tool().call()</code> 追到 <code>ToolsFeature</code> 与业务 <code>Repository</code>；能说清 <code>handleBlocking</code> + <code>SyncAdapters</code> 如何让 Servlet <code>ThreadLocal</code> 生效。
+              </div>
+            </div>
+
+            <h3>必须掌握的核心知识点</h3>
+            <div class="topic-list">
+              <div class="topic-item" data-topic-id="p6-t1">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">1. 无会话设计哲学：RequestMeta (_meta)、server/discover 与受限版本协商</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>每次请求自包含</strong>：<code>RequestMeta</code> 自动合并 <code>protocolVersion</code>、<code>clientCapabilities</code>、<code>clientInfo</code> 及应用自定义元数据写入 JSON-RPC <code>_meta</code>，服务端每次 <code>dispatch</code> 现场重建 <code>McpRequestContext</code>。</li>
+                    <li><strong>受限协议版本协商重试</strong>：阅读 <code>JsonRpcRequestSender</code>——若服务端返回 <code>UnsupportedProtocolVersion</code> 错误并在 data 中列出支持版本，客户端选出交集后重试一次（并非对所有错误盲目重试）。</li>
+                    <li><strong>按需能力发现</strong>：<code>DiscoverFeature</code>（<code>server/discover</code>）与客户端 <code>DiscoverCache</code> 替代了旧 <code>initialize</code> 返回的服务端能力清单。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p6-t2">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">2. 不可变客户端、请求 Spec 与共享 Transport 所有权模型</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>一用户一 Client + 多 Client 共享 Transport</strong>：Modern Client 不可变、无状态、创建零成本；多个用户 Client 共用一个 <code>HttpClientMcpTransport</code>（共享连接池）。</li>
+                    <li><strong>所有权解耦</strong>：Client 没有 <code>close()</code> 方法，关闭 Transport 是创建 Transport 一方的职责。</li>
+                    <li><strong>不可变 Spec 与 ToolCatalog</strong>：每次调用 <code>client.tool("x").arguments(...)</code> 都返回新 Spec 对象，可安全复用；<code>ToolCatalog</code> 与 <code>Listings</code> 封装工具发现与自动翻页遍历。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p6-t3">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">3. 服务端 McpFeature 插件体系、Repository 模式与按需流式响应</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>为什么放弃 SDK 内部 Registry，改用 Repository</strong>：在多租户/权限隔离场景下，不同用户看到的工具列表不同。<code>McpSyncToolRepository.list(ctx, cursor)</code> 与 <code>find(ctx, name)</code> 把目录存储与权限过滤完全交给业务代码。</li>
+                    <li><strong>单一 <code>McpServer</code> 统一承载同步与异步</strong>：按 Feature 粒度选择 <code>ToolsFeature.ofSync(...)</code> 或 <code>ofAsync(...)</code>，同步业务代码完全看不到 Reactor 类型。</li>
+                    <li><strong><code>McpSyncResponse</code> 双态返回</strong>：返回 <code>McpSyncResponse.result(...)</code> 直接输出单 JSON；返回 <code>McpSyncResponse.streaming(notifier -> ...)</code> 才让 Transport 升级为 SSE 流推送进度。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p6-t4">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">4. SyncAdapters 线程策略（ThreadLocal 边界）与 ToolParamHeaders 头部镜像</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>精妙的 <code>isBlocking()</code> 线程分流</strong>：阅读 <code>SyncAdapters.call</code>——当 <code>HttpServletMcpTransport</code> 收到普通 POST 时调用 <code>server.handleBlocking()</code>，令 <code>ctx.isBlocking() == true</code>，<code>SyncAdapters</code> <strong>不切线程</strong>，同步 Repository 直接在 Servlet 容器线程运行，Spring Security <code>SecurityContextHolder</code> 等 <code>ThreadLocal</code> 原生可用！</li>
+                    <li><strong>非阻塞路径保护</strong>：Stdio 或异步入口调用 <code>handle()</code>（<code>isBlocking == false</code>），<code>SyncAdapters</code> 自动切到 <code>boundedElastic</code>，防止阻塞 I/O 读取线程。</li>
+                    <li><strong>头部镜像（<code>ToolParamHeaders</code> / <code>McpHeaderMirror</code> / <code>ParamHeaderValidator</code>）</strong>：理解如何通过注解/元数据把特定工具参数同步镜像为 HTTP <code>Mcp-*</code> 请求头供网关/鉴权拦截器检查，并在服务端校验一致性。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-two-col">
+              <div class="sub-card">
+                <h4>📂 精读源码清单</h4>
+                <ul>
+                  <li><code>modern/JsonRpc.java</code> &amp; <code>modern/McpSchema.java</code></li>
+                  <li><code>modern/client/McpClient.java</code> &amp; <code>ClientRequestFactory.java</code></li>
+                  <li><code>modern/client/JsonRpcRequestSender.java</code> &amp; <code>RequestMeta.java</code></li>
+                  <li><code>modern/server/McpServer.java</code> &amp; <code>McpFeature.java</code></li>
+                  <li><code>modern/server/feature/ToolsFeature.java</code> &amp; <code>SyncAdapters.java</code></li>
+                  <li><code>modern/server/transport/HttpServletMcpTransport.java</code></li>
+                  <li><code>modern/client/ToolParamHeaders.java</code> &amp; <code>modern/server/feature/ParamHeaderValidator.java</code></li>
+                </ul>
+              </div>
+              <div class="sub-card">
+                <h4>🧪 配套测试入口</h4>
+                <pre><code>.\mvnw.cmd -pl mcp-test -am test -Dtest=McpSyncClientTests,ToolsFeatureTests,ToolsFeatureParamHeadersTests,HttpServletMcpTransportThreadLocalIntegrationTests</code></pre>
+              </div>
+            </div>
+
+            <details class="quiz">
+              <summary>🧠 阶段 6 自测题：在 Modern Servlet 服务器中，同步工具回调里能不能安全读取 ThreadLocal？如果是 Stdio 服务器呢？</summary>
+              <div class="quiz-ans">
+                在 <strong>Modern <code>HttpServletMcpTransport</code></strong> 的普通请求路径中，Transport 调用 <code>server.handleBlocking()</code>，<code>SyncAdapters</code> 看到 <code>ctx.isBlocking() == true</code> 后直接在当前 Servlet 容器线程同步执行 <code>Mono.fromCallable</code>，因此 <code>ThreadLocal</code> 可以安全读取（见 <code>HttpServletMcpTransportThreadLocalIntegrationTests</code>）。<br/>
+                但在 <strong><code>StdioMcpTransport</code></strong>（或 <code>subscriptions/listen</code> 非阻塞路径）中，走的是 <code>handle()</code>（<code>isBlocking == false</code>），<code>SyncAdapters</code> 会切到 <code>Schedulers.boundedElastic()</code>，此时 <code>ThreadLocal</code> 不会跨线程自动传播。
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <!-- ==================== PHASE 7 ==================== -->
+        <article class="phase-card" id="phase-7" data-track="modern" data-phase="7">
+          <div class="phase-header">
+            <div class="phase-header-left">
+              <span class="phase-badge modern">阶段 7</span>
+              <span class="phase-title">Modern 高阶实战：MRTR 多轮状态机、HMAC 状态签名、变更订阅与一致性测试</span>
+            </div>
+            <div class="phase-meta">
+              <span>⏱ 建议 3~4 天</span>
+              <span>🏆 架构收官</span>
+              <span class="pill pill-green" data-phase-stat="7">0/0 完成</span>
+            </div>
+          </div>
+          <div class="phase-body">
+            <div class="phase-summary-grid">
+              <div class="summary-box">
+                <h4>🎯 阶段目标</h4>
+                攻克 Modern SDK 中最具架构含金量的三大高阶专题：MRTR 多轮交互状态机、无状态 HMAC 状态封签安全边界、<code>SubscriptionsFeature</code> 变更广播流，并通过 <code>conformance-tests</code> 检视生产级完整装配。
+              </div>
+              <div class="summary-box">
+                <h4>✅ 验收标准（Milestone）</h4>
+                能完整推演一次 3 轮 Elicitation 的报文变化；能准确说明 <code>HmacRequestStateCodec</code> 防什么、不防什么；能读懂 <code>conformance-tests</code> 中全部客户端与服务端启动入口。
+              </div>
+            </div>
+
+            <h3>必须掌握的核心知识点</h3>
+            <div class="topic-list">
+              <div class="topic-item" data-topic-id="p7-t1">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">1. MRTR 多轮交互状态机（MultiRoundTripRequest + Deadlines + InputHandlers）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>适用方法范围</strong>：仅 <code>tools/call</code>、<code>resources/read</code>、<code>prompts/get</code> 允许服务端返回 <code>InputRequiredResult</code>。</li>
+                    <li><strong><code>retryParams</code> 替换而非累积</strong>：每一轮重试都保留原始业务参数，并用<strong>本轮</strong>的 <code>inputResponses</code> 与服务端返回的 <code>requestState</code> 覆盖上一轮值，避免请求体随轮次无限膨胀。</li>
+                    <li><strong>双超时与 URL Elicitation 豁免</strong>：阅读 <code>Deadlines</code> 与 <code>MultiRoundTripRequest.sendRetry</code>——<code>roundTimeout</code> 限制单轮网络往返，<code>callTimeout</code> 限制整次多轮调用总耗时；当用户接受 URL 引导（例如跳转浏览器支付/授权）后，紧接着的下一轮设置 <code>untimedNextRound = true</code>（取消该轮 <code>roundTimeout</code>，但总 <code>callTimeout</code> 仍生效）。</li>
+                    <li><strong>轮次熔断</strong>：<code>maxInputRounds</code> 防止恶意的无限 <code>input_required</code> 死循环（超限抛出 <code>McpInputRoundsExceededException</code>）。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p7-t2">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">2. 无状态恢复的密码学防线（RequestStateCodec &amp; HmacRequestStateCodec）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>Payload 结构与绑定维度</strong>：<code>seal(ctx, state)</code> 将版本号、业务状态字符串、过期时间（TTL）、<code>principal</code>（从 <code>McpTransportContext</code> 提取）、<code>method</code>、<code>primitiveName</code> 打包为 JSON 并用 <code>HmacSHA256</code> 签名，防篡改且防跨用户/跨工具拼接攻击。</li>
+                    <li><strong>安全边界铁律（必背！）</strong>：
+                      ① <strong>签名 ≠ 加密</strong>：Payload 仅做 Base64 编码，客户端可解码明文，<strong>绝对不能把密码/敏感凭证塞进 <code>requestState</code></strong>；
+                      ② <strong>不保证单次消费（防重放）</strong>：在 TTL 有效期内同一签名可被重放，关键扣款/写操作需业务侧自行做幂等或服务端一次性 nonce 校验；
+                      ③ <strong>集群部署必须配置共享密钥</strong>：默认未传 <code>key</code> 时每进程随机生成密钥，多实例负载均衡下会导致另一台机器验签失败！</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p7-t3">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">3. Modern 变更订阅体系（SubscriptionsFeature / McpChangeBroadcaster / SubscriptionStream）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li><strong>无会话 ≠ 无运行态</strong>：虽然普通工具调用完全无状态，但 <code>subscriptions/listen</code> 仍需要服务端管理活跃订阅流。</li>
+                    <li><strong>广播架构</strong>：业务通过 <code>McpChangePublisher</code> / <code>McpChangeBroadcaster</code> 发布 <code>ServerChange</code>（工具/资源/提示词变更），支持 <code>SubscriptionRestriction</code> 权限过滤；<code>McpServer.closeGracefully()</code> 会向所有活跃监听流发送优雅 <code>complete</code> 信号。</li>
+                    <li><strong>客户端消费</strong>：阅读 <code>SubscriptionStream</code>、<code>SubscriptionEvent</code>、<code>McpSyncSubscriptionListener</code> 与断流异常处理（<code>McpSubscriptionLostException</code>）。</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="topic-item" data-topic-id="p7-t4">
+                <div class="topic-head">
+                  <input class="topic-check" type="checkbox" />
+                  <span class="topic-title">4. 真实世界装配与协议一致性测试（conformance-tests）</span>
+                </div>
+                <div class="topic-detail">
+                  <ul>
+                    <li>通读 <code>ConformanceServlet</code>（Legacy）与 <code>ModernConformanceServlet</code>（Modern），对比两套服务端完整装配代码。</li>
+                    <li>通读 <code>ConformanceJdkClientMcpClient</code>、<code>ModernConformanceClient</code> 以及 <code>client-spring-http-client</code>（学习 OAuth2 预注册/动态注册等真实鉴权场景如何对接 SDK 扩展点）。</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-two-col">
+              <div class="sub-card">
+                <h4>📂 精读源码清单</h4>
+                <ul>
+                  <li><code>modern/client/MultiRoundTripRequest.java</code> &amp; <code>Deadlines.java</code></li>
+                  <li><code>modern/client/InputHandlers.java</code></li>
+                  <li><code>modern/server/HmacRequestStateCodec.java</code> &amp; <code>InputResponses.java</code></li>
+                  <li><code>modern/server/SubscriptionsFeature.java</code> &amp; <code>feature/McpChangeBroadcaster.java</code></li>
+                  <li><code>modern/client/SubscriptionStream.java</code></li>
+                  <li><code>conformance-tests/server-servlet-modern/.../ModernConformanceServlet.java</code></li>
+                </ul>
+              </div>
+              <div class="sub-card">
+                <h4>🧪 配套测试入口</h4>
+                <pre><code>.\mvnw.cmd -pl mcp-test -am test -Dtest=MultiRoundTripRequestTests,HmacRequestStateCodecTests,McpServerMrtrTests,SubscriptionsFeatureTests</code></pre>
+              </div>
+            </div>
+
+            <details class="quiz">
+              <summary>🧠 阶段 7 自测题：假设 Modern 服务端部署了 3 个副本，开启了 MRTR 多轮交互，如果没有显式配置 HmacRequestStateCodec 的 key 会发生什么？</summary>
+              <div class="quiz-ans">
+                <code>HmacRequestStateCodec</code> 默认在每个 JVM 进程启动时用 <code>SecureRandom</code> 生成独立的随机密钥。当 Round 1 落在实例 A 封签了 <code>requestState</code>，Round 2 被负载均衡路由到实例 B 时，实例 B 用自己的随机密钥验签必然失败并拒绝该请求！因此在多实例水平扩展部署中，必须通过 <code>HmacRequestStateCodec.builder().key(sharedKey)</code> 注入集群共享密钥。
+              </div>
+            </details>
+          </div>
+        </article>
+      </section>
+
+      <!-- Section 5: Searchable Core Class Index -->
+      <section id="class-index">
+        <div class="section-header">
+          <h2><span class="sec-num">5</span>核心源码速查索引</h2>
+          <span class="pill pill-blue">支持按类名、包名、职责实时过滤</span>
+        </div>
+
+        <div class="search-bar">
+          <input class="search-input" id="classSearch" type="text" placeholder="输入关键词搜索类或职责（例如：Session、HMAC、Streamable、Validator、SyncAdapters、SPI）..." />
+        </div>
+
+        <div class="table-wrap">
+          <table id="classTable">
+            <thead>
+              <tr>
+                <th>轨道</th>
+                <th>核心类名</th>
+                <th>所在模块与包路径</th>
+                <th>核心职责与阅读重点</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="pill pill-amber">Shared</span></td><td><code>McpJsonDefaults</code></td><td><code>mcp-core · json</code></td><td>默认 Mapper / SchemaValidator 获取入口，桥接 JVM SPI 与 OSGi SCR</td></tr>
+              <tr><td><span class="pill pill-amber">Shared</span></td><td><code>McpServiceLoader</code></td><td><code>mcp-core · util</code></td><td>统一封装 <code>ServiceLoader.findFirst()</code> 与 OSGi <code>setSupplier</code> 缓存管理</td></tr>
+              <tr><td><span class="pill pill-amber">Shared</span></td><td><code>TypeRef&lt;T&gt;</code></td><td><code>mcp-core · json</code></td><td>Super Type Token，在运行时保留嵌套泛型类型供 Jackson 绑定</td></tr>
+              <tr><td><span class="pill pill-amber">Shared</span></td><td><code>JacksonMcpJsonMapper</code></td><td><code>mcp-json-jackson3 / 2</code></td><td>Jackson 3 / 2 具体 JSON 编解码实现</td></tr>
+              <tr><td><span class="pill pill-amber">Shared</span></td><td><code>DefaultJsonSchemaValidator</code></td><td><code>mcp-json-jackson3 / 2</code></td><td>JSON Schema 2020-12 元校验（SEP-1613）与运行时数据校验实现</td></tr>
+              <tr><td><span class="pill pill-amber">Shared</span></td><td><code>McpTransportContext</code></td><td><code>mcp-core · common</code></td><td>本地传输上下文抽象（Default 浅拷贝 / Overlay 叠加），通过 Reactor Context 传播</td></tr>
+              <tr><td><span class="pill pill-amber">Shared</span></td><td><code>KeepAliveScheduler</code></td><td><code>mcp-core · util</code></td><td>定时心跳保活调度器，防止代理断开长连接</td></tr>
+              <tr><td><span class="pill pill-amber">Shared</span></td><td><code>ToolInputValidator</code></td><td><code>mcp-core · util</code></td><td>服务端 <code>tools/call</code> 入参校验，失败转化为 <code>CallToolResult.isError=true</code></td></tr>
+              <tr><td><span class="pill pill-amber">Shared</span></td><td><code>DefaultMcpUriTemplateManager</code></td><td><code>mcp-core · util</code></td><td>RFC 6570 URI 模板匹配与参数提取</td></tr>
+
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>McpSchema</code></td><td><code>mcp-core · spec</code></td><td>传统协议全部 JSON-RPC 信封与业务实体；重点看 <code>deserializeJsonRpcMessage</code> 与 <code>fromJson</code></td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>McpClient</code></td><td><code>mcp-core · client</code></td><td><code>sync()</code> / <code>async()</code> 构建入口，组装配置并创建客户端</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>McpSyncClient</code></td><td><code>mcp-core · client</code></td><td>同步门面：调用线程提取上下文 + 委托 <code>McpAsyncClient</code> + <code>.block()</code></td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>McpAsyncClient</code></td><td><code>mcp-core · client</code></td><td>响应式客户端核心：能力检查、工具输出 Schema 校验、SEP-1034 Elicitation 默认值</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>LifecycleInitializer</code></td><td><code>mcp-core · client</code></td><td>CAS 单飞握手控制器：并发合并初始化、协议版本协商、会话失效重连</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>McpClientSession</code></td><td><code>mcp-core · spec</code></td><td>客户端双向 JSON-RPC 分发中心：<code>pendingResponses</code> + <code>MonoSink</code> 关联与反向请求分发</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>McpAsyncServer</code></td><td><code>mcp-core · server</code></td><td>服务端业务路由中心：保存工具/资源/提示词，构建 method → handler 路由表</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>McpAsyncServerExchange</code></td><td><code>mcp-core · server</code></td><td>注入业务回调的会话操作柄，支持向客户端发起 Sampling / Elicitation / Roots / Progress</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>McpServerSession</code></td><td><code>mcp-core · spec</code></td><td>单通道服务端会话（Stdio / 旧 SSE），管理初始化状态机</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>McpStreamableServerSession</code></td><td><code>mcp-core · spec</code></td><td>Streamable HTTP 逻辑会话：跨多条 SSE 流管理 <code>openStreams</code> 与 Session 级 <code>pendingRequests</code></td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>DefaultMcpTransportSession</code></td><td><code>mcp-core · spec</code></td><td>客户端传输级会话，跟踪 HTTP <code>Mcp-Session-Id</code> 与订阅资源清理</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>DefaultMcpTransportStream</code></td><td><code>mcp-core · spec</code></td><td>单条 SSE 流状态管理，记录 <code>Last-Event-ID</code> 支持断线重连</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>StdioClientTransport</code></td><td><code>mcp-core · client.transport</code></td><td>拉起子进程并通过 stdin/stdout NDJSON 通信，stderr 独立消费</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>HttpClientStreamableHttpTransport</code></td><td><code>mcp-core · client.transport</code></td><td>基于 JDK <code>HttpClient</code> 的 Streamable HTTP 客户端传输，含重连与认证重试</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>HttpServletStreamableServerTransportProvider</code></td><td><code>mcp-core · server.transport</code></td><td>Jakarta Servlet Streamable HTTP 服务端，处理 POST/GET/DELETE 与 JSON/SSE 分支</td></tr>
+              <tr><td><span class="pill pill-purple">Legacy</span></td><td><code>DefaultServerTransportSecurityValidator</code></td><td><code>mcp-core · server.transport</code></td><td>Origin (403) / Host (421) 安全校验，防御 DNS Rebinding 与 CSRF</td></tr>
+
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>JsonRpc</code> &amp; <code>McpSchema</code></td><td><code>mcp-core · modern</code></td><td>2026-07-28 独立协议模型，信封与业务对象完全分离</td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>McpClient</code> / <code>McpSyncClient</code></td><td><code>mcp-core · modern.client</code></td><td>无握手、不可变、线程安全客户端，提供不可变请求 Spec 链式 API</td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>RequestMeta</code></td><td><code>mcp-core · modern.client</code></td><td>每次请求自动合并协议版本、客户端能力、clientInfo 与业务 <code>_meta</code></td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>JsonRpcRequestSender</code></td><td><code>mcp-core · modern.client</code></td><td>组装 JSON-RPC 报文并实现受限的协议版本协商重试</td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>MultiRoundTripRequest</code></td><td><code>mcp-core · modern.client</code></td><td>MRTR 核心状态机：驱动 <code>sendFirst → InputRequired → retryParams → sendRetry</code></td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>Deadlines</code></td><td><code>mcp-core · modern.client</code></td><td>协调 <code>roundTimeout</code> 与 <code>callTimeout</code> 双重超时截止时间</td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>HttpClientMcpTransport</code></td><td><code>mcp-core · modern.client.transport</code></td><td>无状态可共享 HTTP 传输，支持 <code>McpHeaderMirror</code> 头部镜像与连接池复用</td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>McpServer</code></td><td><code>mcp-core · modern.server</code></td><td>不可变无状态分发器：校验 <code>_meta</code>、路由 <code>McpFeature</code>、解封/封签 <code>requestState</code></td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>ToolsFeature</code></td><td><code>mcp-core · modern.server.feature</code></td><td>工具 Feature，对接业务 <code>McpSync/AsyncToolRepository</code>、参数头与输入校验</td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>SyncAdapters</code></td><td><code>mcp-core · modern.server.feature</code></td><td>按 <code>ctx.isBlocking()</code> 决定留在 Servlet 容器线程还是切到 <code>boundedElastic</code></td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>HmacRequestStateCodec</code></td><td><code>mcp-core · modern.server</code></td><td>HMAC-SHA256 状态封签器，绑定 principal/TTL/method（注意非加密、多实例共享 key）</td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>SubscriptionsFeature</code></td><td><code>mcp-core · modern.server</code></td><td>管理 <code>subscriptions/listen</code> 活跃变更流与优雅关闭，对接 <code>McpChangeBroadcaster</code></td></tr>
+              <tr><td><span class="pill pill-green">Modern</span></td><td><code>HttpServletMcpTransport</code></td><td><code>mcp-core · modern.server.transport</code></td><td>Modern Servlet 传输，普通请求走 <code>handleBlocking</code>，直接处理取消通知与按需 SSE</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 6: Commands Handbook -->
+      <section id="commands">
+        <div class="section-header">
+          <h2><span class="sec-num">6</span>Windows PowerShell 构建、测试与一致性验证命令</h2>
+          <span class="pill pill-amber">点击右上角可一键复制</span>
+        </div>
+
+        <div class="card">
+          <h3>1. 环境确认与格式检查（必做）</h3>
+          <pre><button class="copy-btn" type="button">复制</button><code>.\mvnw.cmd -version
+.\mvnw.cmd -pl mcp-core,mcp-json-jackson2,mcp-json-jackson3 -am validate
+.\mvnw.cmd spring-javaformat:apply</code></pre>
+
+          <h3>2. 编译核心模块（跳过测试）</h3>
+          <pre><button class="copy-btn" type="button">复制</button><code>.\mvnw.cmd -pl mcp-core,mcp-json-jackson2,mcp-json-jackson3 -am compile -DskipTests</code></pre>
+
+          <h3>3. 按学习阶段定向运行单元测试（无需 Docker/npx，秒级反馈）</h3>
+          <pre><button class="copy-btn" type="button">复制</button><code># 阶段 3-5：Legacy 会话、传输会话与工具校验单测
+.\mvnw.cmd -pl mcp-core -am test "-Dtest=McpClientSessionTests,DefaultMcpTransportSessionTests,ToolInputValidatorTests,McpSyncClientTest" -Dsurefire.failIfNoSpecifiedTests=false
+
+# 阶段 6-7：Modern 核心、MRTR、HMAC 与 ThreadLocal 边界测试
+.\mvnw.cmd -pl mcp-test -am test "-Dtest=MultiRoundTripRequestTests,HmacRequestStateCodecTests,McpServerMrtrTests,HttpServletMcpTransportThreadLocalIntegrationTests" -Dsurefire.failIfNoSpecifiedTests=false
+
+# 切换 Jackson 2 实现验证等价性
+.\mvnw.cmd -pl mcp-test -am -Pjackson2 test "-Dtest=JsonRpcDispatchTests,SchemaEvolutionTests"</code></pre>
+
+          <h3>4. 启动 MCP 官方协议一致性测试（需 Docker / npx）</h3>
+          <pre><button class="copy-btn" type="button">复制</button><code># 全量测试
+.\mvnw.cmd test
+
+# 启动 Legacy Conformance Server（端口 8080/mcp）
+.\mvnw.cmd compile -pl conformance-tests/server-servlet -am exec:java
+npx @modelcontextprotocol/conformance server --url http://localhost:8080/mcp --suite active</code></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+  // ====== 1. Interactive Architecture Diagram Node Inspector ======
+  const NODE_DETAILS = {
+    "legacy-client": {
+      title: "Legacy Client 门面与异步核心",
+      badge: "Legacy · io.modelcontextprotocol.client",
+      classes: "McpClient, McpSyncClient, McpAsyncClient, LifecycleInitializer, McpClientFeatures",
+      patterns: "Builder 模式 + Facade 同步委托（block()）+ CAS Single-Flight 单飞初始化",
+      threading: "Sync 门面在调用线程提取 McpTransportContext，经 contextWrite 交给 Reactor 异步链路；超时分为 initializationTimeout 与 requestTimeout。",
+      entry: "从 McpSyncClient.callTool() 下断点，跟踪进入 LifecycleInitializer.withInitialization()。"
+    },
+    "legacy-server": {
+      title: "Legacy Server 业务路由与能力中心",
+      badge: "Legacy · io.modelcontextprotocol.server",
+      classes: "McpServer, McpSyncServer, McpAsyncServer, McpStatelessSync/AsyncServer, McpAsyncServerExchange, McpServerFeatures",
+      patterns: "能力派生路由表 + Specification 注册表 + ServerExchange 双向会话句柄",
+      threading: "同步用户回调通过 McpServerFeatures.Async.fromSync 包装至 Schedulers.boundedElastic()，隔离阻塞 I/O 但多请求并发执行。",
+      entry: "重点阅读 McpAsyncServer.toolsCallRequestHandler() 与 McpAsyncServerExchange.createElicitation()。"
+    },
+    "legacy-session": {
+      title: "Legacy Spec 协议模型与 Session 会话层",
+      badge: "Legacy · io.modelcontextprotocol.spec",
+      classes: "McpSchema, McpClientSession, McpServerSession, McpStreamableServerSession, DefaultMcpTransportSession, DefaultMcpTransportStream",
+      patterns: "Correlation ID（pendingResponses ConcurrentHashMap + MonoSink）+ 协议会话/传输会话/传输流三层解耦",
+      threading: "McpClientSession 先登记 MonoSink 再发消息；McpStreamableServerSession 在 Session 级跟踪反向请求以支持跨 HTTP POST 回包。",
+      entry: "精读 McpClientSession.sendRequest()、handle() 及 McpStreamableServerSession.java。"
+    },
+    "legacy-transport": {
+      title: "Legacy 传输层与安全校验",
+      badge: "Legacy · client.transport / server.transport",
+      classes: "StdioClientTransport, HttpClientStreamableHttpTransport, HttpServletStreamableServerTransportProvider, DefaultServerTransportSecurityValidator",
+      patterns: "抽象传输接口 + RequestCustomizer 责任链 + 401/403 授权错误重试 + Origin/Host 防御",
+      threading: "Stdio 维护子进程 + 单线程写调度器 + 独立 stderr 线程；Streamable HTTP 支持 POST/GET/DELETE 与 SSE KeepAlive。",
+      entry: "先读 StdioClientTransport 建立直觉，再读 HttpClientStreamableHttpTransport 与 DefaultServerTransportSecurityValidator。"
+    },
+    "modern-client": {
+      title: "Modern Client（2026-07-28 无会话客户端）",
+      badge: "Modern · io.modelcontextprotocol.modern.client",
+      classes: "McpClient, McpSyncClient, McpAsyncClient, ClientRequestFactory, JsonRpcRequestSender, RequestMeta, MultiRoundTripRequest, Deadlines",
+      patterns: "不可变请求 Spec + MRTR 协议状态机 + 受限协议版本协商重试 + 共享无状态 Transport",
+      threading: "Client 不可变且线程安全，零握手开销，可按用户每人一实例；MultiRoundTripRequest 同一调用内各轮串行。",
+      entry: "从 client.tool(name).call() → SyncClientRequester → MultiRoundTripRequest → JsonRpcRequestSender。"
+    },
+    "modern-server": {
+      title: "Modern Server（Feature 插件 + Repository 模式）",
+      badge: "Modern · io.modelcontextprotocol.modern.server",
+      classes: "McpServer, McpFeature, ToolsFeature, ResourcesFeature, PromptsFeature, DiscoverFeature, SyncAdapters, McpSyncToolRepository",
+      patterns: "插件化 Feature 分发 + 业务 Repository 解耦（支持多租户动态目录）+ 按需 SSE 升级",
+      threading: "Servlet 普通 POST 走 handleBlocking()，SyncAdapters 令同步 Repository 留在容器线程（ThreadLocal 可用！）；Stdio/listen 走 boundedElastic。",
+      entry: "重点阅读 modern.server.McpServer.handle()、ToolsFeature 与 SyncAdapters.call()。"
+    },
+    "modern-protocol": {
+      title: "Modern 协议模型、HMAC 状态签名与变更订阅",
+      badge: "Modern · io.modelcontextprotocol.modern",
+      classes: "JsonRpc, McpSchema, HmacRequestStateCodec, RequestStateCodec, SubscriptionsFeature, McpChangeBroadcaster",
+      patterns: "信封与实体解耦 + HMAC-SHA256 无状态完整性封签 + Pub/Sub 变更流广播",
+      threading: "无会话不代表无运行态：活跃订阅流由 SubscriptionsFeature 管理，closeGracefully() 统一发送优雅完成帧。",
+      entry: "重点阅读 HmacRequestStateCodec.seal()/open()（注意非加密、多实例共享 key）与 SubscriptionsFeature。"
+    },
+    "modern-transport": {
+      title: "Modern 共享无状态传输层",
+      badge: "Modern · modern.*.transport",
+      classes: "HttpClientMcpTransport, StdioMcpClientTransport, HttpServletMcpTransport, StdioMcpTransport, McpHeaderMirror, McpHeaderDecoder",
+      patterns: "生命周期与 Client 解耦（连接池共享）+ 工具参数镜像为 HTTP 头（Mcp-*）+ Transport 级取消表",
+      threading: "客户端取消通知（notifications/cancelled）由服务端 Transport 直接对照在途请求表取消，不经业务 Feature。",
+      entry: "阅读 HttpServletMcpTransport 与 HttpClientMcpTransport 对比其与 Legacy Streamable HTTP 的精简之处。"
+    },
+    "shared-infra": {
+      title: "共享基础设施层（json · common · util）",
+      badge: "Shared · mcp-core",
+      classes: "McpJsonMapper, TypeRef, McpJsonDefaults, McpServiceLoader, JsonSchemaValidator, McpTransportContext, ToolInputValidator, KeepAliveScheduler",
+      patterns: "依赖反转 + SPI/OSGi 双模发现 + Super Type Token + Reactor Context 传播",
+      threading: "McpServiceLoader 同步加锁延迟初始化并缓存首个 provider；McpTransportContext 不可变浅拷贝。",
+      entry: "优先阅读 McpJsonDefaults、McpServiceLoader、TypeRef 与 McpTransportContext。"
+    },
+    "json-modules": {
+      title: "可插拔 JSON 实现模块（Jackson 3 / Jackson 2）",
+      badge: "Pluggable · mcp-json-jackson3 / jackson2",
+      classes: "JacksonMcpJsonMapper, JacksonMcpJsonMapperSupplier, DefaultJsonSchemaValidator, JacksonJsonSchemaValidatorSupplier",
+      patterns: "Provider 反向依赖 Core 接口，通过 META-INF/services 与 OSGi SCR 声明暴露",
+      threading: "Jackson Mapper 与 Schema 校验器均为线程安全单例复用。",
+      entry: "对照阅读 jackson3 与 jackson2 的同名类，重点看 DefaultJsonSchemaValidator 如何处理 2020-12 元校验。"
+    },
+    "runtime-test": {
+      title: "运行时依赖与跨模块测试体系（mcp-test / conformance-tests）",
+      badge: "Testing · mcp-test & conformance-tests",
+      classes: "AbstractMcpClientServerIntegrationTests, AbstractMcpSyncServerTests, ConformanceServlet, ModernConformanceServlet",
+      patterns: "抽象契约测试基类（一套用例复用在 Stdio / Servlet / Streamable / Jackson2 / Jackson3）",
+      threading: "使用内嵌 Tomcat 11、Toxiproxy 模拟弱网断连、Awaitility 处理异步断言。",
+      entry: "把 mcp-test 当作可执行的代码示例库，把 conformance-tests 当作生产级装配模板。"
+    }
+  };
+
+  document.querySelectorAll('.svg-node').forEach(node => {
+    node.addEventListener('click', () => {
+      document.querySelectorAll('.svg-node').forEach(n => n.classList.remove('selected'));
+      node.classList.add('selected');
+      const key = node.getAttribute('data-node');
+      const d = NODE_DETAILS[key];
+      if (!d) return;
+      const box = document.getElementById('inspector');
+      box.innerHTML = `
+        <div class="inspector-title">
+          <span>${d.title}</span>
+          <span class="pill pill-blue">${d.badge}</span>
+        </div>
+        <div class="inspector-grid">
+          <div class="inspector-item"><strong>核心类清单</strong><code>${d.classes}</code></div>
+          <div class="inspector-item"><strong>核心设计模式</strong>${d.patterns}</div>
+          <div class="inspector-item"><strong>线程与并发边界</strong>${d.threading}</div>
+          <div class="inspector-item"><strong>推荐源码切入点</strong>${d.entry}</div>
+        </div>
+      `;
+    });
+  });
+
+  // ====== 2. Diagram Tabs ======
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-tab');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.diagram-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(target).classList.add('active');
+    });
+  });
+
+  // ====== 3. Study Plan Progress (localStorage) ======
+  const STORAGE_KEY = 'mcp_java_sdk_study_progress_v1';
+  let savedProgress = {};
+  try {
+    savedProgress = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  } catch (e) { savedProgress = {}; }
+
+  function updateProgressUI() {
+    const items = document.querySelectorAll('.topic-item');
+    let total = items.length;
+    let done = 0;
+
+    // Per-phase counters
+    const phaseCounts = {};
+    items.forEach(item => {
+      const id = item.getAttribute('data-topic-id');
+      const cb = item.querySelector('.topic-check');
+      const phaseEl = item.closest('.phase-card');
+      const phase = phaseEl ? phaseEl.getAttribute('data-phase') : '0';
+      if (!phaseCounts[phase]) phaseCounts[phase] = { total: 0, done: 0 };
+      phaseCounts[phase].total++;
+
+      if (cb.checked) {
+        done++;
+        phaseCounts[phase].done++;
+        item.classList.add('done');
+        savedProgress[id] = true;
+      } else {
+        item.classList.remove('done');
+        delete savedProgress[id];
+      }
+    });
+
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    document.getElementById('progressPct').textContent = pct + '%';
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressCount').textContent = `${done} / ${total} 知识点`;
+
+    Object.entries(phaseCounts).forEach(([phase, c]) => {
+      const badge = document.querySelector(`[data-phase-badge="${phase}"]`);
+      const stat = document.querySelector(`[data-phase-stat="${phase}"]`);
+      if (badge) badge.textContent = `${c.done}/${c.total}`;
+      if (stat) stat.textContent = `${c.done}/${c.total} 完成`;
+    });
+
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProgress)); } catch (e) {}
+  }
+
+  document.querySelectorAll('.topic-item').forEach(item => {
+    const id = item.getAttribute('data-topic-id');
+    const cb = item.querySelector('.topic-check');
+    if (savedProgress[id]) cb.checked = true;
+    cb.addEventListener('change', updateProgressUI);
+  });
+  updateProgressUI();
+
+  document.getElementById('resetProgress').addEventListener('click', () => {
+    if (!confirm('确定要重置所有学习勾选进度吗？')) return;
+    document.querySelectorAll('.topic-check').forEach(cb => cb.checked = false);
+    savedProgress = {};
+    updateProgressUI();
+  });
+
+  // ====== 4. Phase Collapse / Expand & Track Filter ======
+  document.querySelectorAll('.phase-header').forEach(header => {
+    header.addEventListener('click', () => {
+      header.closest('.phase-card').classList.toggle('collapsed');
+    });
+  });
+
+  document.getElementById('expandAll').addEventListener('click', () => {
+    document.querySelectorAll('.phase-card').forEach(c => c.classList.remove('collapsed'));
+  });
+
+  document.getElementById('collapseAll').addEventListener('click', () => {
+    document.querySelectorAll('.phase-card').forEach(c => c.classList.add('collapsed'));
+  });
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const filter = btn.getAttribute('data-filter');
+      document.querySelectorAll('.phase-card').forEach(card => {
+        const track = card.getAttribute('data-track');
+        card.style.display = (filter === 'all' || track === filter) ? 'block' : 'none';
+      });
+    });
+  });
+
+  // ====== 5. Core Class Search Filter ======
+  document.getElementById('classSearch').addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('#classTable tbody tr').forEach(row => {
+      const text = row.textContent.toLowerCase();
+      row.style.display = text.includes(q) ? '' : 'none';
+    });
+  });
+
+  // ====== 6. Copy Buttons ======
+  document.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const code = btn.parentElement.querySelector('code').textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        const old = btn.textContent;
+        btn.textContent = '已复制 ✓';
+        setTimeout(() => btn.textContent = old, 1500);
+      });
+    });
+  });
+
+  // ====== 7. Light / Dark Theme Toggle ======
+  const themeBtn = document.getElementById('themeToggle');
+  const savedTheme = localStorage.getItem('mcp_guide_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  themeBtn.textContent = savedTheme === 'dark' ? '切换浅色' : '切换深色';
+
+  themeBtn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('mcp_guide_theme', next);
+    themeBtn.textContent = next === 'dark' ? '切换浅色' : '切换深色';
+  });
+
+  // ====== 8. Active Sidebar Highlight on Scroll ======
+  const navLinks = document.querySelectorAll('.nav-link');
+  const observeTargets = Array.from(navLinks)
+    .map(l => document.querySelector(l.getAttribute('href')))
+    .filter(Boolean);
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = '#' + entry.target.id;
+        navLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === id));
+      }
+    });
+  }, { rootMargin: '-15% 0px -70% 0px' });
+
+  observeTargets.forEach(el => observer.observe(el));
+</script>
+</body>
+</html>

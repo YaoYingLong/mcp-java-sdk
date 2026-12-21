@@ -51,6 +51,7 @@ public final class DefaultServerTransportSecurityValidator
 	@Override
 	@Deprecated
 	public void validateHeaders(Map<String, List<String>> headers) throws ServerTransportSecurityException {
+		// 传入的是http请求的所有请求头的key-val数据
 		validate(new MapHeaderAccessor(headers));
 	}
 
@@ -85,8 +86,7 @@ public final class DefaultServerTransportSecurityValidator
 		for (String allowed : allowedOrigins) {
 			if (allowed.equals(origin)) {
 				return;
-			}
-			else if (allowed.endsWith(":*")) {
+			} else if (allowed.endsWith(":*")) {
 				// Wildcard port pattern: "http://example.com:*"
 				String baseOrigin = allowed.substring(0, allowed.length() - 2);
 				if (origin.equals(baseOrigin) || matchesWithPort(origin, baseOrigin)) {

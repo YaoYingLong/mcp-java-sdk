@@ -253,7 +253,7 @@ public interface McpServer {
 			// 构建期检查 Schema 本身是否合法；与 tools/call 时检查 arguments 是否符合 Schema 是两层职责。
 			// validateToolInputs 只控制后者，关闭输入校验并不跳过这里的定义校验。
 			validateAsyncToolSchemas(jsonSchemaValidator, this.tools);
-
+			// 异步的超时时间默认是10小时，同步的超时时间默认是10秒
 			return new McpAsyncServer(transportProvider, jsonMapper == null ? McpJsonDefaults.getMapper() : jsonMapper,
 					features, requestTimeout, uriTemplateManagerFactory, jsonSchemaValidator, validateToolInputs);
 		}
@@ -353,7 +353,7 @@ public interface McpServer {
 		final Map<McpSchema.CompleteReference, McpServerFeatures.AsyncCompletionSpecification> completions = new HashMap<>();
 
 		final List<BiFunction<McpAsyncServerExchange, List<McpSchema.Root>, Mono<Void>>> rootsChangeHandlers = new ArrayList<>();
-
+		// 异步的超时时间默认是10小时，同步的超时时间默认是10秒
 		Duration requestTimeout = Duration.ofHours(10); // Default timeout
 
 		public abstract McpAsyncServer build();
@@ -939,6 +939,7 @@ public interface McpServer {
 
 			validateSyncToolSchemas(jsonSchemaValidator, this.tools);
 
+			// requestTimeout请求超时时间默认为10s
 			var asyncServer = new McpAsyncServer(transportProvider,
 					jsonMapper == null ? McpJsonDefaults.getMapper() : jsonMapper, asyncFeatures, this.requestTimeout,
 					this.uriTemplateManagerFactory, jsonSchemaValidator, validateToolInputs);
@@ -949,21 +950,26 @@ public interface McpServer {
 
 	/**
 	 * Synchronous server specification.
+	 * SyncSpecification 是 MCP Java SDK 中用于构建同步 MCP Server 的配置构建器（Builder）。它负责收集服务器基本信息、协议能力、业务处理函数、
+	 * 参数校验规则以及线程调度策略等配置，最终通过 build() 创建
 	 */
 	abstract class SyncSpecification<S extends SyncSpecification<S>> {
-
+		// URI 模板解析与匹配
 		McpUriTemplateManagerFactory uriTemplateManagerFactory = new DefaultMcpUriTemplateManagerFactory();
-
+		// JSON 数据与 Java 对象转换
 		McpJsonMapper jsonMapper;
-
+		// 描述当前MCP Server的身份信息，让客户端知道自己连接到了哪个服务器。客户端发送initialize请求时，服务端会在响应中返回这些信息;
 		McpSchema.Implementation serverInfo = DEFAULT_SERVER_INFO;
-
+		/**
+		 * 在初始化阶段向客户端声明服务器支持哪些MCP能力
+		 * 决定McpAsyncServer实际注册哪些协议请求处理器
+ 		 */
 		McpSchema.ServerCapabilities serverCapabilities;
-
+		// 告诉客户端如何使用服务器
 		String instructions;
-
+		// 控制工具名称校验严格程度
 		boolean strictToolNameValidation = ToolNameValidator.isStrictByDefault();
-
+		// 控制工具调用参数校验
 		boolean validateToolInputs = true;
 
 		final List<McpSyncListFilter<McpSchema.Tool>> toolFilters = new ArrayList<>();
@@ -974,6 +980,8 @@ public interface McpServer {
 		 * systems, such as querying databases, calling APIs, or performing computations.
 		 * Each tool is uniquely identified by a name and includes metadata describing its
 		 * schema.
+		 *
+		 * 注册可调用的工具
 		 */
 		final List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>();
 
@@ -983,6 +991,8 @@ public interface McpServer {
 		 * provides context to language models, such as files, database schemas, or
 		 * application-specific information. Each resource is uniquely identified by a
 		 * URI.
+		 *
+		 * 注册可读取的资源
 		 */
 		final Map<String, McpServerFeatures.SyncResourceSpecification> resources = new HashMap<>();
 
@@ -992,6 +1002,8 @@ public interface McpServer {
 		 * define parameterized URIs that clients can use to access dynamic resources.
 		 * Each resource template includes variables that clients can fill in to form
 		 * concrete resource URIs.
+		 *
+		 * 注册动态资源模板
 		 */
 		final Map<String, McpServerFeatures.SyncResourceTemplateSpecification> resourceTemplates = new HashMap<>();
 
@@ -1003,15 +1015,19 @@ public interface McpServer {
 		 * messages and instructions for interacting with language models. Clients can
 		 * discover available prompts, retrieve their contents, and provide arguments to
 		 * customize them.
+		 *
+		 * 	注册提示词模板
 		 */
 		final Map<String, McpServerFeatures.SyncPromptSpecification> prompts = new HashMap<>();
 
+		// 注册参数自动补全处理器
 		final Map<McpSchema.CompleteReference, McpServerFeatures.SyncCompletionSpecification> completions = new HashMap<>();
 
+		// 监听客户端根目录列表变化
 		final List<BiConsumer<McpSyncServerExchange, List<McpSchema.Root>>> rootsChangeHandlers = new ArrayList<>();
-
+		// 服务端向客户端发起请求的超时时间, 默认10s
 		Duration requestTimeout = Duration.ofSeconds(10); // Default timeout
-
+		// 控制同步回调的执行线程
 		boolean immediateExecution = false;
 
 		public abstract McpSyncServer build();
@@ -1209,7 +1225,9 @@ public interface McpServer {
 
 			for (var tool : toolSpecifications) {
 				String toolName = tool.tool().name();
+				// 校验工具名称是否合法
 				validateToolName(toolName);
+				// 校验是否存在重复工具名称的工具，如果存在就抛出异常
 				assertNoDuplicateTool(toolName);
 				this.tools.add(tool);
 			}

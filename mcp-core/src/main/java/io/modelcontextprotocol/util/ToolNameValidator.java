@@ -28,9 +28,9 @@ import org.slf4j.LoggerFactory;
 public final class ToolNameValidator {
 
 	private static final Logger logger = LoggerFactory.getLogger(ToolNameValidator.class);
-
+	// 工具名称最大长度为128
 	private static final int MAX_LENGTH = 128;
-
+	// 只能包含英文字母、数字、下划线（_）、短横线（-）和英文句点（.），且长度至少为1
 	private static final Pattern VALID_NAME_PATTERN = Pattern.compile("^[A-Za-z0-9_\\-.]+$");
 
 	/**
@@ -61,11 +61,9 @@ public final class ToolNameValidator {
 	public static void validate(String name, boolean strict) {
 		if (name == null || name.isEmpty()) {
 			handleError("Tool name must not be null or empty", name, strict);
-		}
-		else if (name.length() > MAX_LENGTH) {
+		} else if (name.length() > MAX_LENGTH) {
 			handleError("Tool name must not exceed 128 characters", name, strict);
-		}
-		else if (!VALID_NAME_PATTERN.matcher(name).matches()) {
+		} else if (!VALID_NAME_PATTERN.matcher(name).matches()) {
 			handleError("Tool name contains invalid characters (allowed: A-Z, a-z, 0-9, _, -, .)", name, strict);
 		}
 	}
@@ -74,8 +72,7 @@ public final class ToolNameValidator {
 		String fullMessage = message + ": '" + name + "'";
 		if (strict) {
 			throw new IllegalArgumentException(fullMessage);
-		}
-		else {
+		} else {
 			logger.warn("{}. Processing continues, but tool name should be fixed.", fullMessage);
 		}
 	}

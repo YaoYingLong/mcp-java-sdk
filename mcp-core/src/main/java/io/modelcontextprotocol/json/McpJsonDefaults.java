@@ -59,6 +59,7 @@ public class McpJsonDefaults {
 		if (mcpMapperServiceLoader == null) {
 			new McpJsonDefaults();
 		}
+		// mcpMapperServiceLoader是在构造函数中赋值的
 		return mcpMapperServiceLoader.getDefault();
 	}
 

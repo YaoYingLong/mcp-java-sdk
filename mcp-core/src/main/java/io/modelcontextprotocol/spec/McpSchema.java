@@ -225,15 +225,16 @@ public final class McpSchema {
 
 		// Determine message type based on specific JSON structure
 		if (map.containsKey("method") && map.containsKey("id")) {
+			// 如果请求体包含且包含id，说明是请求消息，转换成JSONRPCRequest
 			return jsonMapper.convertValue(map, JSONRPCRequest.class);
-		}
-		else if (map.containsKey("method") && !map.containsKey("id")) {
+		} else if (map.containsKey("method") && !map.containsKey("id")) {
+			// 如果请求体包含但是不包含id，说明是通知消息，转换成JSONRPCNotification
 			return jsonMapper.convertValue(map, JSONRPCNotification.class);
-		}
-		else if (map.containsKey("result") || map.containsKey("error")) {
+		} else if (map.containsKey("result") || map.containsKey("error")) {
+			// 如果请求体包含result或error，说明是响应体，转换成JSONRPCResponse
 			return jsonMapper.convertValue(map, JSONRPCResponse.class);
 		}
-
+		// 如果不是以上任意情况直接抛出异常
 		throw new IllegalArgumentException("Cannot deserialize JSONRPCMessage: " + jsonText);
 	}
 
@@ -832,17 +833,20 @@ public final class McpSchema {
 	 * @param tools Present if the server offers any tools to call
 	 * @param extensions Present if the server supports MCP extensions, keyed by extension
 	 * identifier
+	 *
+	 * ServerCapabilities的核心作用是声明MCP Server支持哪些协议能力，以及这些能力支持哪些可选功能
 	 */
 	@JsonInclude(JsonInclude.Include.NON_ABSENT)
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record ServerCapabilities( // @formatter:off
-		@JsonProperty("completions") CompletionCapabilities completions,
-		@JsonProperty("experimental") Map<String, Object> experimental,
-		@JsonProperty("logging") LoggingCapabilities logging,
-		@JsonProperty("prompts") PromptCapabilities prompts,
-		@JsonProperty("resources") ResourceCapabilities resources,
-		@JsonProperty("tools") ToolCapabilities tools,
-		@JsonProperty("extensions") Map<String, Map<String, Object>> extensions) { // @formatter:on
+		@JsonProperty("completions") CompletionCapabilities completions,	// 支持参数自动补全
+		@JsonProperty("experimental") Map<String, Object> experimental,		// 实验性能力
+		@JsonProperty("logging") LoggingCapabilities logging,		// 支持 MCP 日志相关操作
+		@JsonProperty("prompts") PromptCapabilities prompts,		// 	支持提示词模板
+		@JsonProperty("resources") ResourceCapabilities resources,	// 支持资源发现、读取、订阅
+		@JsonProperty("tools") ToolCapabilities tools,		// 支持工具发现和调用
+		@JsonProperty("extensions") Map<String, Map<String, Object>> extensions	// 扩展能力
+	) { // @formatter:on
 
 		// Keep the old constructor so existing callers still compile
 		public ServerCapabilities(CompletionCapabilities completions, Map<String, Object> experimental,
@@ -857,6 +861,7 @@ public final class McpSchema {
 		@JsonInclude(JsonInclude.Include.NON_ABSENT)
 		@JsonIgnoreProperties(ignoreUnknown = true)
 		public record CompletionCapabilities() {
+			// 虽然都是空的record，但它通过对象是否存在，即是否为null，来表示是否支持对应能力
 		}
 
 		/**
@@ -865,6 +870,7 @@ public final class McpSchema {
 		@JsonInclude(JsonInclude.Include.NON_ABSENT)
 		@JsonIgnoreProperties(ignoreUnknown = true)
 		public record LoggingCapabilities() {
+			// 虽然都是空的record，但它通过对象是否存在，即是否为null，来表示是否支持对应能力
 		}
 
 		/**
@@ -915,8 +921,10 @@ public final class McpSchema {
 
 			public static class Builder {
 
+				// subscribe为true表示支持资源及订阅
 				private Boolean subscribe;
 
+				// listChanged为false表示关闭自动资源列表变化通知
 				private Boolean listChanged;
 
 				public Builder subscribe(Boolean subscribe) {
@@ -960,6 +968,7 @@ public final class McpSchema {
 				}
 
 				public ToolCapabilities build() {
+					// true表示支持工具，并支持工具列表变化通知，false表示	支持工具，关闭自动列表变化通知
 					return new ToolCapabilities(listChanged);
 				}
 
@@ -1025,16 +1034,19 @@ public final class McpSchema {
 			}
 
 			public Builder prompts(Boolean listChanged) {
+				// listChanged为false表示支持Prompt，关闭自动列表变化通知
 				this.prompts = new PromptCapabilities(listChanged);
 				return this;
 			}
 
 			public Builder resources(Boolean subscribe, Boolean listChanged) {
+				// subscribe为true表示支持资源及订阅，listChanged为false表示关闭自动资源列表变化通知
 				this.resources = new ResourceCapabilities(subscribe, listChanged);
 				return this;
 			}
 
 			public Builder tools(Boolean listChanged) {
+				// true表示支持工具，并支持工具列表变化通知，false表示	支持工具，关闭自动列表变化通知
 				this.tools = new ToolCapabilities(listChanged);
 				return this;
 			}
@@ -1067,12 +1079,13 @@ public final class McpSchema {
 	@JsonInclude(JsonInclude.Include.NON_ABSENT)
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record Implementation( // @formatter:off
-		@JsonProperty("name") String name,
-		@JsonProperty("title") String title,
-		@JsonProperty("version") String version,
-		@JsonProperty("description") String description,
-		@JsonProperty("icons") List<Icon> icons,
-		@JsonProperty("websiteUrl") String websiteUrl) implements Identifier { // @formatter:on
+		@JsonProperty("name") String name,	// 服务器名称
+		@JsonProperty("title") String title,	// 面向用户展示的名称
+		@JsonProperty("version") String version,	// 	服务器应用版本
+		@JsonProperty("description") String description,	// 服务器描述
+		@JsonProperty("icons") List<Icon> icons,	// 服务器图标
+		@JsonProperty("websiteUrl") String websiteUrl // 服务器网站地址
+	) implements Identifier { // @formatter:on
 
 		public Implementation {
 			Assert.notNull(name, "name must not be null");

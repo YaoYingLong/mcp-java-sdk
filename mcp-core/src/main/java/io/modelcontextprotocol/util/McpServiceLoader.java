@@ -24,10 +24,11 @@ import java.util.function.Supplier;
  */
 public class McpServiceLoader<S extends Supplier<R>, R> {
 
+	// SPI 工厂接口类型，如 McpJsonMapperSupplier.class
 	private Class<S> supplierType;
-
+	// 工厂实例（OSGi 下由 SCR 主动注入；普通 JVM 下由 ServiceLoader 懒加载）
 	private S supplier;
-
+	// 最终产物单例缓存（如 JacksonMcpJsonMapper 实例）
 	private R supplierResult;
 
 	public void setSupplier(S supplier) {
@@ -64,6 +65,7 @@ public class McpServiceLoader<S extends Supplier<R>, R> {
 				}
 				this.supplier = (S) sl.get();
 			}
+			// 调用 Supplier.get() 生成单例 Mapper 或 SchemaValidator 并缓存
 			this.supplierResult = this.supplier.get();
 		}
 		return supplierResult;

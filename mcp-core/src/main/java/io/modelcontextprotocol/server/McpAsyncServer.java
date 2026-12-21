@@ -198,12 +198,13 @@ public class McpAsyncServer {
 		this.toolFilter = McpAsyncListFilter.and(features.toolFilters());
 
 		Map<String, McpRequestHandler<?>> requestHandlers = prepareRequestHandlers();
+		// 注册notifications/initialize和notifications/roots/list_changed
 		Map<String, McpNotificationHandler> notificationHandlers = prepareNotificationHandlers(features);
 
 		this.protocolVersions = mcpTransportProvider.protocolVersions();
 
-		// Streamable HTTP 的初始化 POST 尚未绑定长期 SSE 连接，因此工厂返回会话及初始化结果 Mono，
-		// 后续 GET 与普通 POST 再分别给同一会话挂接监听流或请求响应流。
+		// Streamable HTTP的初始化POST尚未绑定长期SSE连接，因此工厂返回会话及初始化结果Mono，
+		// 后续GET与普通POST再分别给同一会话挂接监听流或请求响应流。
 		mcpTransportProvider.setSessionFactory(new DefaultMcpStreamableServerSessionFactory(requestTimeout,
 				this::asyncInitializeRequestHandler, requestHandlers, notificationHandlers,
 				sessionId -> this.cleanupForSession(sessionId), this.jsonSchemaValidator));
@@ -211,7 +212,7 @@ public class McpAsyncServer {
 
 	private Map<String, McpNotificationHandler> prepareNotificationHandlers(McpServerFeatures.Async features) {
 		Map<String, McpNotificationHandler> notificationHandlers = new HashMap<>();
-
+		// 用于处理完成initialize之后，客户端还会发送一条初始化完成通知请求，此时调用该逻辑
 		notificationHandlers.put(McpSchema.METHOD_NOTIFICATION_INITIALIZED, (exchange, params) -> Mono.empty());
 
 		List<BiFunction<McpAsyncServerExchange, List<McpSchema.Root>, Mono<Void>>> rootsChangeConsumers = features
@@ -239,34 +240,45 @@ public class McpAsyncServer {
 
 		// Add tools API handlers if the tool capability is enabled
 		if (this.serverCapabilities.tools() != null) {
+			// tools/list
 			requestHandlers.put(McpSchema.METHOD_TOOLS_LIST, toolsListRequestHandler());
+			// tools/call
 			requestHandlers.put(McpSchema.METHOD_TOOLS_CALL, toolsCallRequestHandler());
 		}
 
 		// Add resources API handlers if provided
 		if (this.serverCapabilities.resources() != null) {
+			// resources/list
 			requestHandlers.put(McpSchema.METHOD_RESOURCES_LIST, resourcesListRequestHandler());
+			// resources/read
 			requestHandlers.put(McpSchema.METHOD_RESOURCES_READ, resourcesReadRequestHandler());
+			// resources/templates/list
 			requestHandlers.put(McpSchema.METHOD_RESOURCES_TEMPLATES_LIST, resourceTemplateListRequestHandler());
 			if (Boolean.TRUE.equals(this.serverCapabilities.resources().subscribe())) {
+				// resources/subscribe
 				requestHandlers.put(McpSchema.METHOD_RESOURCES_SUBSCRIBE, resourcesSubscribeRequestHandler());
+				// resources/unsubscribe
 				requestHandlers.put(McpSchema.METHOD_RESOURCES_UNSUBSCRIBE, resourcesUnsubscribeRequestHandler());
 			}
 		}
 
 		// Add prompts API handlers if provider exists
 		if (this.serverCapabilities.prompts() != null) {
+			// prompts/list
 			requestHandlers.put(McpSchema.METHOD_PROMPT_LIST, promptsListRequestHandler());
+			// prompts/get
 			requestHandlers.put(McpSchema.METHOD_PROMPT_GET, promptsGetRequestHandler());
 		}
 
 		// Add logging API handlers if the logging capability is enabled
 		if (this.serverCapabilities.logging() != null) {
+			// logging/setLevel
 			requestHandlers.put(McpSchema.METHOD_LOGGING_SET_LEVEL, setLoggerRequestHandler());
 		}
 
 		// Add completion API handlers if the completion capability is enabled
 		if (this.serverCapabilities.completions() != null) {
+			// completion/complete
 			requestHandlers.put(McpSchema.METHOD_COMPLETION_COMPLETE, completionCompleteRequestHandler());
 		}
 		return requestHandlers;
@@ -294,8 +306,7 @@ public class McpAsyncServer {
 				// respond
 				// with the same version.
 				serverProtocolVersion = initializeRequest.protocolVersion();
-			}
-			else {
+			} else {
 				logger.warn(
 						"Client requested unsupported protocol version: {}, so the server will suggest the {} version instead",
 						initializeRequest.protocolVersion(), serverProtocolVersion);
@@ -628,7 +639,7 @@ public class McpAsyncServer {
 			if (validationError != null) {
 				return Mono.just(validationError);
 			}
-
+			// 执行具体的工具获取结果
 			return toolSpecification.get().callHandler().apply(exchange, callToolRequest);
 		};
 	}

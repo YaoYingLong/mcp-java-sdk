@@ -13,6 +13,7 @@ import java.lang.reflect.Type;
  */
 public abstract class TypeRef<T> {
 
+	// 保存捕获到的完整泛型反射类型（例如 ParameterizedType: java.util.List<McpSchema$Tool>）
 	private final Type type;
 
 	/**
