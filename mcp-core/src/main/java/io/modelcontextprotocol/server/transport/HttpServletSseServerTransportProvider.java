@@ -210,7 +210,7 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 				.initialDelay(keepAliveInterval)
 				.interval(keepAliveInterval)
 				.build();
-
+			// 跟HttpServletStreamableServerTransportProvider中是共用的一套逻辑
 			this.keepAliveScheduler.start();
 		}
 	}
@@ -287,6 +287,7 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 			throws ServletException, IOException {
 
 		String requestURI = request.getRequestURI();
+		// 请求地址默认是/sse
 		if (!requestURI.endsWith(sseEndpoint)) {
 			response.sendError(HttpServletResponse.SC_NOT_FOUND);
 			return;
@@ -299,8 +300,7 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 
 		try {
 			this.httpHeaderValidator.validate(new HttpServletHeaderAccessor(request));
-		}
-		catch (ServerTransportSecurityException e) {
+		} catch (ServerTransportSecurityException e) {
 			response.sendError(e.getStatusCode(), e.getMessage());
 			return;
 		}
@@ -311,17 +311,28 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 
 		response.setCharacterEncoding(UTF_8);
 		PrintWriter writer = response.getWriter();
+		// 添加ContentType:text/event-stream，添加请求头Cache-Control和X-Accel-Buffering
+		// 将当前HTTP响应设置为SSE事件流，并立即将HTTP响应头发送给客户端，使客户端在收到第一条业务消息之前，就能确认SSE连接已经建立。
 		HttpServletResponseUtils.prepareSseResponse(response);
 
 		// Create a new session transport
+		// 创建当前 SSE 连接对应的 Transport
 		HttpServletMcpSessionTransport sessionTransport = new HttpServletMcpSessionTransport(sessionId, asyncContext,
 				writer);
 
 		// Create a new session using the session factory
+		// 创建 Session，其实是调用McpAsyncServer构造方法中的sessionFactory的函数表达式
 		McpServerSession session = sessionFactory.create(sessionTransport);
 		this.sessions.put(sessionId, session);
 
 		// Send initial endpoint event
+		/**
+		 * 这里发送的数据是：
+		 * event: endpoint
+		 * data: /mcp/message?sessionId=abc
+		 *
+		 * 这个endpoint事件是旧版SSE传输机制特有的，用于发现后续POST请求地址
+		 */
 		this.sendEvent(writer, ENDPOINT_EVENT_TYPE, buildEndpointUrl(sessionId));
 	}
 
@@ -373,8 +384,7 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 
 		try {
 			this.httpHeaderValidator.validate(new HttpServletHeaderAccessor(request));
-		}
-		catch (ServerTransportSecurityException e) {
+		} catch (ServerTransportSecurityException e) {
 			response.sendError(e.getStatusCode(), e.getMessage());
 			return;
 		}
@@ -426,14 +436,21 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 
 			// Process the message through the session's handle method
 			// Block for Servlet compatibility
+			/**
+			 * 这里统一把所有 JSON-RPC 消息交给 session.handle() 包括：
+			 * - initialize
+			 * - notifications/initialized
+			 * - tools/list
+			 * - tools/call
+			 * - ping
+			 * - 客户端返回的 JSON-RPC Response
+			 */
 			session.handle(message).contextWrite(ctx -> ctx.put(McpTransportContext.KEY, transportContext)).block();
 
 			response.setStatus(HttpServletResponse.SC_OK);
-		}
-		catch (MaxSizeExceededException e) {
+		} catch (MaxSizeExceededException e) {
 			response.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-		}
-		catch (Exception e) {
+		} catch (Exception e) {
 			logger.error("Error processing message: {}", e.getMessage());
 			try {
 				McpError mcpError = McpError.builder(McpSchema.ErrorCodes.INTERNAL_ERROR)
@@ -446,8 +463,7 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 				PrintWriter writer = response.getWriter();
 				writer.write(jsonError);
 				writer.flush();
-			}
-			catch (IOException ex) {
+			} catch (IOException ex) {
 				logger.error(FAILED_TO_SEND_ERROR_RESPONSE, ex.getMessage());
 				response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error processing message");
 			}
@@ -551,6 +567,7 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 			return Mono.fromRunnable(() -> {
 				try {
 					String jsonText = jsonMapper.writeValueAsString(message);
+					// 这里使用的 writer 是之前 GET /sse 请求创建时保存下来的 writer
 					sendEvent(writer, MESSAGE_EVENT_TYPE, jsonText);
 					logger.debug("Message sent to session {}", sessionId);
 				}

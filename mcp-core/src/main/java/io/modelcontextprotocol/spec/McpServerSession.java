@@ -4,28 +4,28 @@
 
 package io.modelcontextprotocol.spec;
 
-import java.time.Duration;
-import java.util.Map;
-import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
-
 import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.json.TypeRef;
 import io.modelcontextprotocol.json.schema.JsonSchemaValidator;
 import io.modelcontextprotocol.server.McpAsyncServerExchange;
 import io.modelcontextprotocol.server.McpInitRequestHandler;
 import io.modelcontextprotocol.server.McpNotificationHandler;
 import io.modelcontextprotocol.server.McpRequestHandler;
-import io.modelcontextprotocol.json.TypeRef;
 import io.modelcontextprotocol.util.Assert;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.MonoSink;
 import reactor.core.publisher.Sinks;
+
+import java.time.Duration;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * Represents a Model Context Protocol (MCP) session on the server side. It manages
@@ -224,9 +224,9 @@ public class McpServerSession implements McpLoggableSession {
 	 * @param message the incoming JSON-RPC message
 	 * @return a Mono that completes when the message is processed
 	 */
-	// transport 已完成 JSON 解码，此层不再处理 HTTP 状态码或 SSE 帧格式。
-	// 请求处理异常可转为带原 request.id 的响应；通知没有 id，不生成 JSON-RPC 响应。
-	// 从 Reactor Context 读取本次元数据，避免把后续 POST 的身份信息误用为初始化请求的上下文。
+	// transport已完成JSON解码，此层不再处理HTTP状态码或SSE帧格式。
+	// 请求处理异常可转为带原request.id的响应；通知没有id，不生成JSON-RPC响应。
+	// 从Reactor Context读取本次元数据，避免把后续POST的身份信息误用为初始化请求的上下文。
 	public Mono<Void> handle(McpSchema.JSONRPCMessage message) {
 		return Mono.deferContextual(ctx -> {
 			McpTransportContext transportContext = ctx.getOrDefault(McpTransportContext.KEY, McpTransportContext.EMPTY);
@@ -239,36 +239,32 @@ public class McpServerSession implements McpLoggableSession {
 					var sink = pendingResponses.remove(response.id());
 					if (sink == null) {
 						logger.warn("Unexpected response for unknown id {}", response.id());
-					}
-					else {
+					} else {
 						sink.success(response);
 					}
-				}
-				else {
+				} else {
 					logger.error("Discarded MCP request response without session id. "
 							+ "This is an indication of a bug in the request sender code that can lead to memory "
 							+ "leaks as pending requests will never be completed.");
 				}
 				return Mono.empty();
-			}
-			else if (message instanceof McpSchema.JSONRPCRequest request) {
+			} else if (message instanceof McpSchema.JSONRPCRequest request) {
 				logger.debug("Received request: {}", request);
-				return handleIncomingRequest(request, transportContext).onErrorResume(error -> {
+				return handleIncomingRequest(request, transportContext)
+						.onErrorResume(error -> {
 					McpSchema.JSONRPCResponse.JSONRPCError jsonRpcError = toJsonRpcError(request, error);
 					var errorResponse = McpSchema.JSONRPCResponse.error(request.id(), jsonRpcError);
 					// TODO: Should the error go to SSE or back as POST return?
 					return this.transport.sendMessage(errorResponse).then(Mono.empty());
 				}).flatMap(this.transport::sendMessage);
-			}
-			else if (message instanceof McpSchema.JSONRPCNotification notification) {
+			} else if (message instanceof McpSchema.JSONRPCNotification notification) {
 				// TODO handle errors for communication to without initialization
 				// happening first
 				logger.debug("Received notification: {}", notification);
 				// TODO: in case of error, should the POST request be signalled?
 				return handleIncomingNotification(notification, transportContext).doOnError(
 						error -> logger.warn("Error handling notification {}: {}", notification, error.getMessage()));
-			}
-			else {
+			} else {
 				logger.warn("Received unknown message type: {}", message);
 				return Mono.empty();
 			}
@@ -281,21 +277,24 @@ public class McpServerSession implements McpLoggableSession {
 	 * @param transportContext
 	 * @return A Mono containing the JSON-RPC response
 	 */
-	private Mono<McpSchema.JSONRPCResponse> handleIncomingRequest(McpSchema.JSONRPCRequest request,
+	private Mono<McpSchema.JSONRPCResponse> handleIncomingRequest(
+			McpSchema.JSONRPCRequest request,
 			McpTransportContext transportContext) {
 		return Mono.defer(() -> {
 			Mono<?> resultMono;
+			// initialize的逻辑
 			if (McpSchema.METHOD_INITIALIZE.equals(request.method())) {
 				// TODO handle situation where already initialized!
 				McpSchema.InitializeRequest initializeRequest = transport.unmarshalFrom(request.params(),
 						new TypeRef<McpSchema.InitializeRequest>() {
 						});
-
+				// 更新初始化状态
 				this.state.lazySet(STATE_INITIALIZING);
+				// 保存客户端能力和客户端信息
 				this.init(initializeRequest.capabilities(), initializeRequest.clientInfo());
+				// 执行初始化 Handler
 				resultMono = this.initRequestHandler.handle(initializeRequest);
-			}
-			else {
+			} else {
 				// TODO handle errors for communication to this session without
 				// initialization happening first
 				var handler = this.requestHandlers.get(request.method());
@@ -306,6 +305,7 @@ public class McpServerSession implements McpLoggableSession {
 								McpSchema.ErrorCodes.METHOD_NOT_FOUND, error.message(), error.data())));
 				}
 
+				// 执行对应的路由
 				resultMono = this.exchangeSink.asMono()
 					.flatMap(exchange -> handler.handle(copyExchange(exchange, transportContext), request.params()));
 			}

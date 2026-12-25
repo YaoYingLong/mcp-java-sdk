@@ -164,6 +164,7 @@ public interface McpServer {
 	 * @return A new instance of {@link SyncSpecification} for configuring the server.
 	 */
 	static SingleSessionSyncSpecification sync(McpServerTransportProvider transportProvider) {
+		// StdioServerTransportProvider默认是走该逻辑
 		return new SingleSessionSyncSpecification(transportProvider);
 	}
 
@@ -893,8 +894,8 @@ public interface McpServer {
 			McpServerFeatures.Sync syncFeatures = new McpServerFeatures.Sync(this.serverInfo, this.serverCapabilities,
 					this.tools, this.resources, this.resourceTemplates, this.prompts, this.completions,
 					this.rootsChangeHandlers, this.instructions, this.toolFilters);
-			// 把用户的同步函数包装为延迟执行的 Mono，随后复用异步路由、会话和传输。
-			// immediateExecution 决定是否为主要业务回调卸载阻塞工作，不代表把所有请求串行化。
+			// 把用户的同步函数包装为延迟执行的Mono，随后复用异步路由、会话和传输。
+			// immediateExecution决定是否为主要业务回调卸载阻塞工作，不代表把所有请求串行化。
 			McpServerFeatures.Async asyncFeatures = McpServerFeatures.Async.fromSync(syncFeatures,
 					this.immediateExecution);
 

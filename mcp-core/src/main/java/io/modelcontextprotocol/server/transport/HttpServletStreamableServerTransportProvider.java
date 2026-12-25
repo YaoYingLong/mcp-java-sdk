@@ -547,6 +547,8 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
      * @param response The HTTP servlet response
      * @throws ServletException If a servlet-specific error occurs
      * @throws IOException      If an I/O error occurs
+     *
+     * Streamable HTTP 则允许客户端直接发送第一个 POST initialize 请求，无需提前建立 GET SSE 连接
      */
     @Override
     // HTTP 外层先校验路径、关闭状态、头和大小，再反序列化 JSON-RPC；初始化是无需已有会话 ID 的特殊分支。

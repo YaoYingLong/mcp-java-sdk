@@ -106,10 +106,11 @@ public class StdioServerTransportProvider implements McpServerTransportProvider 
 	}
 
 	@Override
-	// McpAsyncServer 构造时安装工厂，这里立即创建 Session 并启动后台处理，不必再单独调用 start。
+	// McpAsyncServer构造时安装工厂，这里立即创建Session并启动后台处理，不必再单独调用start。
 	public void setSessionFactory(McpServerSession.Factory sessionFactory) {
 		// Create a single session for the stdio connection
 		var transport = new StdioMcpSessionTransport();
+		// 立即创建McpServerSession
 		this.session = sessionFactory.create(transport);
 		transport.initProcessing();
 	}

@@ -164,8 +164,8 @@ public class McpAsyncServer {
 
 		this.protocolVersions = mcpTransportProvider.protocolVersions();
 
-		// Provider 确定一个客户端连接后再调用工厂；路由表由各会话共享，握手状态与请求关联表归各自会话。
-		// stdio 在 setSessionFactory 中立即创建唯一会话并启动输入读取；旧 SSE 在 GET 建连时创建会话。
+		// Provider确定一个客户端连接后再调用工厂；路由表由各会话共享，握手状态与请求关联表归各自会话。
+		// stdio在setSessionFactory中立即创建唯一会话并启动输入读取；旧SSE在GET建连时创建会话。
 		mcpTransportProvider.setSessionFactory(transport -> {
 			String sessionId = UUID.randomUUID().toString();
 			return new McpServerSession(sessionId, requestTimeout, transport, this::asyncInitializeRequestHandler,
