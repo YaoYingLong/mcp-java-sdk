@@ -174,20 +174,20 @@ public interface McpClient {
 		// 同步业务调用会阻塞等待结果；这里登记的同步回调则由 fromSync 调度到 boundedElastic。
 
 		/**
-		 * 消息收发通道，由 sync(transport) 必传，构建后交给内部 McpAsyncClient 使用。 例如 stdio 管理子进程输入输出，HTTP
-		 * transport 管理请求与 SSE；连接地址、认证等在各自 transport 的 builder 上配置。客户端关闭时也会关闭此 transport。
+		 * 消息收发通道，由sync(transport)必传，构建后交给内部McpAsyncClient使用。 例如stdio管理子进程输入输出，HTTP
+		 * transport管理请求与SSE；连接地址、认证等在各自transport的builder上配置。客户端关闭时也会关闭此transport。
 		 */
 		private final McpClientTransport transport;
 
 		/**
-		 * 单次出站 JSON-RPC 请求等待响应的上限，默认 20 秒，传入 McpClientSession。 initialize
-		 * 请求也受此限制；通知不等待响应，不适用这个超时。 超时终止本地等待，不保证远端工具已停止，也不是 HTTP 建连超时。
+		 * 单次出站JSON-RPC请求等待响应的上限，默认20秒，传入McpClientSession。initialize请求也受此限制；
+		 * 通知不等待响应，不适用这个超时。 超时终止本地等待，不保证远端工具已停止，也不是 HTTP 建连超时。
 		 */
 		private Duration requestTimeout = Duration.ofSeconds(20); // Default timeout
 
 		/**
-		 * 等待初始化完成的上限，默认 20 秒，传入 LifecycleInitializer。 包括握手与初始化后置工作（例如开启 schema
-		 * 缓存后的工具列表查询），不包含随后业务调用。 与 requestTimeout 独立：初始化里的每次 RPC 仍受单次请求超时约束。
+		 * 等待初始化完成的上限，默认20秒，传入LifecycleInitializer。包括握手与初始化后置工作（例如开启schema
+		 * 缓存后的工具列表查询），不包含随后业务调用。 与requestTimeout独立：初始化里的每次RPC仍受单次请求超时约束。
 		 */
 		private Duration initializationTimeout = Duration.ofSeconds(20);
 
@@ -670,8 +670,10 @@ public interface McpClient {
 		 * @return a new instance of {@link McpSyncClient}.
 		 */
 		public McpSyncClient build() {
-			// 用户配置的 Consumer/Function 先收进同步特性，再由 fromSync 包装成 Mono，
-			// 并把这些可能阻塞的回调安排到 boundedElastic；不是把整个客户端切到该线程池。
+			/**
+			 * 用户配置的Consumer/Function先收进同步特性，再由fromSync包装成Mono，并把这些可能阻塞的回调安排到boundedElastic；不是把整个客户端切到该线程池。
+			 * toolsChangeConsumers、resourcesChangeConsumers、resourcesUpdateConsumers：默认是空列表，需要业务手动设置添加
+			 */
 			McpClientFeatures.Sync syncFeatures = new McpClientFeatures.Sync(this.clientInfo, this.capabilities,
 					this.roots, this.toolsChangeConsumers, this.resourcesChangeConsumers, this.resourcesUpdateConsumers,
 					this.promptsChangeConsumers, this.loggingConsumers, this.progressConsumers,

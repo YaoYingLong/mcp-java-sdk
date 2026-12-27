@@ -287,7 +287,7 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 			throws ServletException, IOException {
 
 		String requestURI = request.getRequestURI();
-		// 请求地址默认是/sse
+		// 请求地址默认是/sse, 可以设置
 		if (!requestURI.endsWith(sseEndpoint)) {
 			response.sendError(HttpServletResponse.SC_NOT_FOUND);
 			return;
@@ -304,7 +304,7 @@ public class HttpServletSseServerTransportProvider extends HttpServlet implement
 			response.sendError(e.getStatusCode(), e.getMessage());
 			return;
 		}
-
+		// 生成一个sessionId
 		String sessionId = UUID.randomUUID().toString();
 		AsyncContext asyncContext = request.startAsync();
 		asyncContext.setTimeout(0);

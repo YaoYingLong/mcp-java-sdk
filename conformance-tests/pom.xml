@@ -30,6 +30,8 @@
 		<module>client-modern</module>
 		<module>server-servlet</module>
 		<module>server-servlet-modern</module>
+		<module>server-transport-demo</module>
+		<module>client-transport-demo</module>
 	</modules>
 
 </project>

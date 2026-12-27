@@ -69,10 +69,12 @@ public class McpAsyncServerExchange {
 	public McpAsyncServerExchange(String sessionId, McpLoggableSession session,
 			McpSchema.ClientCapabilities clientCapabilities, McpSchema.Implementation clientInfo,
 			McpTransportContext transportContext, JsonSchemaValidator jsonSchemaValidator) {
+		// 每次执行具体的handler的handle方法时调用McpAsyncServerExchange的构造方法创建McpAsyncServerExchange
 		this.sessionId = sessionId;
 		this.session = session;
 		this.clientCapabilities = clientCapabilities;
 		this.clientInfo = clientInfo;
+		// 其实即使执行过程中传递的上下文McpTransportContext.KEY
 		this.transportContext = transportContext;
 		this.jsonSchemaValidator = jsonSchemaValidator;
 	}
@@ -172,9 +174,10 @@ public class McpAsyncServerExchange {
 	 * @see <a href=
 	 * "https://spec.modelcontextprotocol.io/specification/client/elicitation/">Elicitation
 	 * Specification</a>
+	 *
+	 * 先校验客户端声明的能力/模式及表单 Schema，再通过 Session 发出 JSON-RPC 请求。
+	 * 这里只验证 requestedSchema 定义，不能把这一步误认为对客户端返回用户数据的完整校验。
 	 */
-	// 先校验客户端声明的能力/模式及表单 Schema，再通过 Session 发出 JSON-RPC 请求。
-	// 这里只验证 requestedSchema 定义，不能把这一步误认为对客户端返回用户数据的完整校验。
 	public Mono<McpSchema.ElicitResult> createElicitation(McpSchema.ElicitRequest elicitRequest) {
 		if (this.clientCapabilities == null) {
 			return Mono
@@ -206,6 +209,7 @@ public class McpAsyncServerExchange {
 				return Mono.error(e);
 			}
 		}
+		// 给客户端发送elicitation/create请求
 		return this.session.sendRequest(McpSchema.METHOD_ELICITATION_CREATE, elicitRequest,
 				ELICITATION_RESULT_TYPE_REF);
 	}
@@ -267,7 +271,9 @@ public class McpAsyncServerExchange {
 		}
 
 		return Mono.defer(() -> {
+			// 判断的要输出的日志等级是否大于等于默认的INFO等级，这个等级是客户端发过来的MCP协议请求logging/setLevel设置的
 			if (this.session.isNotificationForLevelAllowed(loggingMessageNotification.level())) {
+				// 已通知事件的方式推送给客户端
 				return this.session.sendNotification(McpSchema.METHOD_NOTIFICATION_MESSAGE, loggingMessageNotification);
 			}
 			return Mono.empty();
@@ -302,6 +308,7 @@ public class McpAsyncServerExchange {
 	 */
 	void setMinLoggingLevel(LoggingLevel minLoggingLevel) {
 		Assert.notNull(minLoggingLevel, "minLoggingLevel must not be null");
+		// 修改McpStreamableServerSession中的minLoggingLevel
 		this.session.setMinLoggingLevel(minLoggingLevel);
 	}
 

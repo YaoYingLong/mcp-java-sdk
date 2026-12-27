@@ -231,8 +231,7 @@ public class ConformanceJdkClientMcpClient {
 					}
 				}
 			}
-		}
-		finally {
+		} finally {
 			// Close the client (which will close the transport)
 			client.close();
 			System.out.println("Connection closed successfully");

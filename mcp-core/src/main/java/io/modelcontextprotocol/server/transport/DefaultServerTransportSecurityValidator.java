@@ -57,16 +57,24 @@ public final class DefaultServerTransportSecurityValidator
 
 	@Override
 	public void validate(HeaderAccessor headerAccessor) throws ServerTransportSecurityException {
+		// 获取请求头中的Origin
 		List<String> originValues = headerAccessor.getHeader(ORIGIN_HEADER);
+		// 明显请求头中的Origin如果为空，默认跳过验证
 		if (originValues != null && !originValues.isEmpty()) {
+			// 这里其实就是校验请求头中的Origin是否包含在配置的allowedOrigins列表中，支持端口通配符配置
 			validateOrigin(originValues.get(0));
 		}
 
+		// 如果allowedHosts为空列表也默认通过校验
 		if (!allowedHosts.isEmpty()) {
+			// 获取请求头中的Host
 			List<String> hostValues = headerAccessor.getHeader(HOST_HEADER);
+			// 明显请求头中的Host如果为空，默认跳过验证
 			if (hostValues == null || hostValues.isEmpty()) {
 				throw new ServerTransportSecurityException(421, "Invalid Host header");
 			}
+			// 如果允许列表为空，通过校验，如果配置了allowedHosts，从请求头中获取的Host为空，校验失败抛出异常
+			// 遍历允许列表做不包含端口的前缀校验，如果端口非法会校验不通过，如果没有匹配内容校验不通过
 			validateHost(hostValues.get(0));
 		}
 	}
@@ -80,22 +88,28 @@ public final class DefaultServerTransportSecurityValidator
 	protected void validateOrigin(String origin) throws ServerTransportSecurityException {
 		// Origin absent = no validation needed (same-origin request)
 		if (origin == null || origin.isBlank()) {
+			// 如果传入的请求头中的Origin为空默认跳过验证
 			return;
 		}
 
+		// 如果传入的请求头中的Origin不为空
 		for (String allowed : allowedOrigins) {
 			if (allowed.equals(origin)) {
+				// 如果传入的请求头中的Origin不为空，匹配上允许列表中的某个值，通过校验
 				return;
 			} else if (allowed.endsWith(":*")) {
 				// Wildcard port pattern: "http://example.com:*"
+				// 如果配置的允许列表中的末尾是:*即放行多有端口，就仅仅截取非端口的部分
 				String baseOrigin = allowed.substring(0, allowed.length() - 2);
+				// 如果传入的请求头中的Origin值不带端口与配置的非端口部分相等通过校验
+				// 如果带端口就做前缀匹配，端口合法就通过校验
 				if (origin.equals(baseOrigin) || matchesWithPort(origin, baseOrigin)) {
 					return;
 				}
 			}
 
 		}
-
+		// 如果传入的请求头中的Origin不为空，允许列表allowedOrigins为空，或者没有匹配上允许列表中配置的值抛出异常
 		throw new ServerTransportSecurityException(403, "Invalid Origin header");
 	}
 
@@ -106,20 +120,23 @@ public final class DefaultServerTransportSecurityValidator
 	 */
 	private void validateHost(String host) throws ServerTransportSecurityException {
 		if (allowedHosts.isEmpty()) {
+			// 如果允许列表为空，通过校验
 			return;
 		}
 
-		// Host is required
+		// 如果配置了allowedHosts，从请求头中获取的Host为空，校验失败抛出异常
 		if (host == null || host.isBlank()) {
 			throw new ServerTransportSecurityException(421, "Invalid Host header");
 		}
 
+		// 遍历允许列表匹配
 		for (String allowed : allowedHosts) {
 			if (allowed.equals(host)) {
+				// 如果实际的host值是允许列表列的直接通过校验
 				return;
-			}
-			else if (allowed.endsWith(":*")) {
+			} else if (allowed.endsWith(":*")) {
 				// Wildcard port pattern: "example.com:*"
+				// 其实就是不包含端口的前缀校验，如果端口非法会校验不通过
 				String baseHost = allowed.substring(0, allowed.length() - 2);
 				if (host.equals(baseHost) || matchesWithPort(host, baseHost)) {
 					return;
@@ -136,19 +153,25 @@ public final class DefaultServerTransportSecurityValidator
 	 */
 	private static boolean matchesWithPort(String actual, String allowed) {
 		if (!actual.startsWith(allowed + ":")) {
+			// 如果 如果传入的请求头中的Origin或Host的值，不是配置的允许列表的不带端口的前缀说明不包含在配置列表中，直接返回false
 			return false;
 		}
+		// 如果非端口部分相等，就将实际传入的值中的端口部分截取出来
 		String port = actual.substring(allowed.length() + 1);
 		if (port.isEmpty() || port.length() > 5) {
+			// 如果截取的端口为空或长度大于5说明端口非法，返回false
 			return false;
 		}
+		// 校验端口是否非法，每一个都必须是0-9之间的数字，如果是不是返回false
 		for (int i = 0; i < port.length(); i++) {
 			char c = port.charAt(i);
 			if (c < '0' || c > '9') {
 				return false;
 			}
 		}
+		// 将端口转换成数字
 		int portNumber = Integer.parseInt(port);
+		// 如果数字不在1-65535之间就返回false，否则返回true
 		return portNumber >= 1 && portNumber <= 65535;
 	}
 

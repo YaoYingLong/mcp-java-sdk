@@ -450,6 +450,7 @@ public class McpSyncClient implements AutoCloseable {
 	 */
 	@Deprecated
 	public void setLoggingLevel(McpSchema.LoggingLevel loggingLevel) {
+		// 需要主动调用设置日志等级
 		withProvidedContext(this.delegate.setLoggingLevel(loggingLevel)).block();
 
 	}

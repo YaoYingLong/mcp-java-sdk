@@ -103,7 +103,7 @@ public final class McpSchema {
 
 	public static final String METHOD_COMPLETION_COMPLETE = "completion/complete";
 
-	// Logging Methods
+	// Logging Methods 客户端通过调用该方法设置服务端输出的基础日志等级
 	public static final String METHOD_LOGGING_SET_LEVEL = "logging/setLevel";
 
 	public static final String METHOD_NOTIFICATION_MESSAGE = "notifications/message";
@@ -3290,10 +3290,11 @@ public final class McpSchema {
 	@JsonInclude(JsonInclude.Include.NON_ABSENT)
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	public record CallToolResult( // @formatter:off
-		@JsonProperty("content") List<Content> content,
-		@JsonProperty("isError") Boolean isError,
-		@JsonProperty("structuredContent") Object structuredContent,
-		@JsonProperty("_meta") Map<String, Object> meta) implements Result { // @formatter:on
+		@JsonProperty("content") List<Content> content,		// 工具结果列表, 是供模型/用户读取的内容块
+		@JsonProperty("isError") Boolean isError,			// 工具调用是否出现异常, 仍可以作为JSON-RPC的正常result返回，表示工具执行层面的失败。
+		@JsonProperty("structuredContent") Object structuredContent,	// 工具结果列表, 是供程序处理的结构化结果
+		@JsonProperty("_meta") Map<String, Object> meta					//
+	) implements Result { // @formatter:on
 
 		public CallToolResult {
 			// content 是供模型/用户读取的内容块；structuredContent 是供程序处理的结构化结果。
@@ -5250,7 +5251,7 @@ public final class McpSchema {
 		 * Creates a new paginated request with an empty cursor.
 		 */
 		public PaginatedRequest() {
-			// 首次查询没有 cursor；后续查询应原样传回服务端给出的 nextCursor，不把它当页码解析。
+			// 首次查询没有cursor；后续查询应原样传回服务端给出的nextCursor，不把它当页码解析。
 			this(null);
 		}
 	}

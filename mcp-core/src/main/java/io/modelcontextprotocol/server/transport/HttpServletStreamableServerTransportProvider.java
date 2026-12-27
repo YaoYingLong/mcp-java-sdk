@@ -432,7 +432,7 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
 
         List<String> badRequestErrors = new ArrayList<>();
 
-        // Accept请求头必须要包含text/event-stream
+        // Accept请求头必须要包含text/event-stream，在post请求Accept请求头必须要包含text/event-stream和application/json
         String accept = request.getHeader(ACCEPT);
         if (accept == null || !accept.contains(TEXT_EVENT_STREAM)) {
             badRequestErrors.add("text/event-stream required in Accept header");
@@ -506,11 +506,16 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
         try {
             // Send headers as soon as the stream is open: even if the server doesn't send
             // data, the client will receive the headers
-            // 添加ContentType:text/event-stream，添加请求头Cache-Control和X-Accel-Buffering
-            // 将当前HTTP响应设置为SSE事件流，并立即将HTTP响应头发送给客户端，使客户端在收到第一条业务消息之前，就能确认SSE连接已经建立。
+            /**
+             * 添加ContentType:text/event-stream，添加请求头Cache-Control和X-Accel-Buffering
+             * 将当前HTTP响应设置为SSE事件流，并立即将HTTP响应头发送给客户端，使客户端在收到第一条业务消息之前，就能确认SSE连接已经建立。
+             *
+             * 看着好像这里仅仅响应一个将HTTP响应头发送给客户端，后续没有发送任何数据给到客户端
+             */
             HttpServletResponseUtils.prepareSseResponse(response);
 
             // Replay the messages the client missed while its stream was broken
+            // 客户端最新的eventId，如果eventId不是最新的但是好像目前并没有实现补发逻辑
             String lastEventId = request.getHeader(HttpHeaders.LAST_EVENT_ID);
             if (lastEventId != null
                     && !this.tryReplayMissedMessages(session, lastEventId, sessionTransport, transportContext)) {
@@ -521,7 +526,10 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
             // Establish the listening stream. Resumed streams are registered too, so
             // that the session keeps delivering messages to the reconnected client and
             // the async context is completed once the client goes away.
-            // 将sessionTransport注册到当前MCP会话中,如果存在旧的会释放的sessionTransport
+            /**
+             * 将sessionTransport封装到McpStreamableServerSessionStream并注册到当前MCP会话中,如果存在旧的会释放的sessionTransport
+             * 核心是将McpStreamableServerSessionStream设置到McpStreamableServerSession中的listeningStreamRef保存，便于后续服务端主动给客户端发送event
+             */
             McpStreamableServerSession.McpStreamableServerSessionStream listeningStream = session
                     .listeningStream(sessionTransport);
 
@@ -564,15 +572,18 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
         String requestURI = request.getRequestURI();
         // 当前代码使用endsWith判断路径，因此/app/mcp也可以匹配默认的/mcp
         if (!requestURI.endsWith(mcpEndpoint)) {
+            // 响应code码404
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
 
         if (this.isClosing) {
+            // 关闭返回503
             response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, "Server is shutting down");
             return;
         }
         if (request.getContentLengthLong() > this.requestMaxSize) {
+            // 响应code码413
             response.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
             return;
         }
@@ -580,6 +591,7 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
         try {
             this.httpHeaderValidator.validate(new HttpServletHeaderAccessor(request));
         } catch (ServerTransportSecurityException e) {
+            // 如果校验不通过返回code码403或412，如果是Origin校验不通过code码为403，如果是Host校验不通过code码为412
             response.sendError(e.getStatusCode(), e.getMessage());
             return;
         }
@@ -603,6 +615,7 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
         }
 
         if (!HttpServletRequestUtils.isJsonContentType(request.getContentType())) {
+            // 响应code码为415
             this.responseError(response, HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE,
                     McpError.builder(McpSchema.ErrorCodes.INVALID_REQUEST)
                             .message("Unsupported Media Type: Content-Type must be application/json")
@@ -640,6 +653,7 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
                  */
                 if (!badRequestErrors.isEmpty()) {
                     String combinedMessage = String.join("; ", badRequestErrors);
+                    // 响应code码400
                     this.responseError(response, HttpServletResponse.SC_BAD_REQUEST,
                             McpError.builder(McpSchema.ErrorCodes.METHOD_NOT_FOUND).message(combinedMessage).build());
                     return;
@@ -657,12 +671,16 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
                 // 添加sessionId与McpStreamableServerSession的映射关系
                 this.sessions.put(init.session().getId(), init.session());
 
+                /**
+                 * 注意如果客户端通过POST请求initialize初始化的逻辑，这里是通过非流式响应的
+                 */
                 try {
                     McpSchema.InitializeResult initResult = init.initResult().block();
-
+                    // 注意这里的ContentType设置的是application/json，表示通过非流式响应的
                     response.setContentType(APPLICATION_JSON);
                     response.setCharacterEncoding(UTF_8);
                     response.setHeader(HttpHeaders.MCP_SESSION_ID, init.session().getId());
+                    // 设置响应code码为200
                     response.setStatus(HttpServletResponse.SC_OK);
 
                     String jsonResponse = jsonMapper
@@ -675,6 +693,7 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
                     return;
                 } catch (Exception e) {
                     logger.error("Failed to initialize session: {}", e.getMessage());
+                    // 设置响应code码为500
                     this.responseError(response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                             McpError.builder(McpSchema.ErrorCodes.INTERNAL_ERROR)
                                     .message("Failed to initialize session: " + e.getMessage())
@@ -715,7 +734,10 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
                         .block();
                 response.setStatus(HttpServletResponse.SC_ACCEPTED);
             } else if (message instanceof McpSchema.JSONRPCNotification jsonrpcNotification) {
-                // 如果消息类型是通知，完成initialize之后，客户端还会发送一条初始化完成通知
+                //
+                /**
+                 * 如果消息类型是通知，完成initialize之后，客户端还会发送一条初始化完成通知notifications/initialized请求
+                 */
                 session.accept(jsonrpcNotification)
                         .contextWrite(ctx -> ctx.put(McpTransportContext.KEY, transportContext))
                         .block();
@@ -754,6 +776,10 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
                     // Send headers as soon as the stream is open: even if the server
                     // doesn't send
                     // data, the client will receive the headers
+                    /**
+                     * 添加ContentType:text/event-stream，添加请求头Cache-Control和X-Accel-Buffering
+                     * 将当前HTTP响应设置为SSE事件流，并立即将HTTP响应头发送给客户端，使客户端在收到第一条业务消息之前，就能确认SSE连接已经建立。
+                     */
                     HttpServletResponseUtils.prepareSseResponse(response);
 
                     // The listener is given the stream rather than its transport, so that
@@ -1042,6 +1068,7 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
          */
         @Override
         public Mono<Void> sendMessage(McpSchema.JSONRPCMessage message) {
+            // 通过writer往客户端流式写Event数据
             return sendMessage(message, null);
         }
 
@@ -1069,7 +1096,7 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
                     }
 
                     String jsonText = jsonMapper.writeValueAsString(message);
-                    // 通过writer往客户端写数据
+                    // 通过writer往客户端流式写Event数据
                     HttpServletStreamableServerTransportProvider.this.sendEvent(writer, MESSAGE_EVENT_TYPE, jsonText,
                             messageId != null ? messageId : this.sessionId);
                     logger.debug("Message sent to session {} with ID {}", this.sessionId, messageId);

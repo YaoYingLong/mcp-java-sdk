@@ -228,6 +228,9 @@ public interface McpServer {
 		return new StatelessSyncSpecification(transport);
 	}
 
+	/**
+	 *
+	 */
 	class SingleSessionAsyncSpecification extends AsyncSpecification<SingleSessionAsyncSpecification> {
 
 		private final McpServerTransportProvider transportProvider;
@@ -261,6 +264,9 @@ public interface McpServer {
 
 	}
 
+	/**
+	 *
+	 */
 	class StreamableServerAsyncSpecification extends AsyncSpecification<StreamableServerAsyncSpecification> {
 
 		private final McpStreamableServerTransportProvider transportProvider;
@@ -875,6 +881,9 @@ public interface McpServer {
 
 	}
 
+	/**
+	 *
+	 */
 	class SingleSessionSyncSpecification extends SyncSpecification<SingleSessionSyncSpecification> {
 
 		private final McpServerTransportProvider transportProvider;
@@ -912,6 +921,9 @@ public interface McpServer {
 
 	}
 
+	/**
+	 *
+	 */
 	class StreamableSyncSpecification extends SyncSpecification<StreamableSyncSpecification> {
 
 		private final McpStreamableServerTransportProvider transportProvider;
@@ -1089,6 +1101,9 @@ public interface McpServer {
 		public SyncSpecification<S> serverInfo(String name, String version) {
 			Assert.hasText(name, "Name must not be null or empty");
 			Assert.hasText(version, "Version must not be null or empty");
+			// version用于标识各自的应用版本，方便日志记录、信息展示和问题排查。
+			// SDK不会对客户端和服务端的应用版本号进行一致性校验，客户端和服务端设置的version不需要相同，版本号不同也可以正常通信
+			// 真正涉及通信兼容性的是protocolVersion, 即使双方的protocolVersion不同，也有可能正常通信，因为存在协议版本协商机制。
 			this.serverInfo = McpSchema.Implementation.builder(name, version).build();
 			return this;
 		}

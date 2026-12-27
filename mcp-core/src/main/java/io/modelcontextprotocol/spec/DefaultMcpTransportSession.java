@@ -47,6 +47,9 @@ public class DefaultMcpTransportSession implements McpTransportSession<Disposabl
 		return Optional.ofNullable(this.sessionId.get());
 	}
 
+	/**
+	 * 传入的sessionId是服务端返回的，可能为空，这里其实就是判断是否是否初始化，如果没有初始化就返回true，传入的sessionId仅仅用于打印日志
+	 */
 	@Override
 	public boolean markInitialized(String sessionId) {
 		// initialized 单独记录初始化状态，因为服务端可以不分配 sessionId；null 不代表尚未初始化。
@@ -55,8 +58,7 @@ public class DefaultMcpTransportSession implements McpTransportSession<Disposabl
 		if (flipped) {
 			this.sessionId.set(sessionId);
 			logger.debug("Established session with id {}", sessionId);
-		}
-		else {
+		} else {
 			if (sessionId != null && !sessionId.equals(this.sessionId.get())) {
 				logger.warn("Different session id provided in response. Expecting {} but server returned {}",
 						this.sessionId.get(), sessionId);
@@ -82,7 +84,7 @@ public class DefaultMcpTransportSession implements McpTransportSession<Disposabl
 
 	@Override
 	public Mono<Void> closeGracefully() {
-		// 先由 transport 提供的回调执行远端关闭，再释放本地连接；回调失败也释放连接并保留错误。
+		// 先由transport提供的回调执行远端关闭，再释放本地连接；回调失败也释放连接并保留错误。
 		return Mono.from(this.onClose.apply(this.sessionId.get()))
 			.onErrorResume(error -> Mono.fromRunnable(this.openConnections::dispose).then(Mono.error(error)))
 			.then(Mono.fromRunnable(this.openConnections::dispose));

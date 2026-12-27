@@ -82,7 +82,7 @@ public class McpStreamableServerSession implements McpLoggableSession {
     private final AtomicReference<McpLoggableSession> listeningStreamRef;
 
     private final MissingMcpTransportSession missingMcpTransportSession;
-
+    // 默认的最小的日志等级
     private volatile McpSchema.LoggingLevel minLoggingLevel = McpSchema.LoggingLevel.INFO;
 
     private final Supplier<Mono<Void>> onClose;
@@ -161,11 +161,13 @@ public class McpStreamableServerSession implements McpLoggableSession {
     @Override
     public void setMinLoggingLevel(McpSchema.LoggingLevel minLoggingLevel) {
         Assert.notNull(minLoggingLevel, "minLoggingLevel must not be null");
+        // 这个等级是客户端发过来的MCP协议请求logging/setLevel设置的
         this.minLoggingLevel = minLoggingLevel;
     }
 
     @Override
     public boolean isNotificationForLevelAllowed(McpSchema.LoggingLevel loggingLevel) {
+        // this.minLoggingLevel.level()默认为INFO
         return loggingLevel.level() >= this.minLoggingLevel.level();
     }
 
@@ -264,7 +266,7 @@ public class McpStreamableServerSession implements McpLoggableSession {
 
     // TODO: keep track of history by keeping a map from eventId to stream and then
     // iterate over the events using the lastEventId
-    // 当前没有事件历史实现：HTTP 层虽读取 Last-Event-ID 并调用此方法，但默认不会补发历史消息。
+    // 当前没有事件历史实现：HTTP层虽读取Last-Event-ID并调用此方法，但默认不会补发历史消息。
     public Flux<McpSchema.JSONRPCMessage> replay(Object lastEventId) {
         return Flux.empty();
     }
@@ -487,6 +489,7 @@ public class McpStreamableServerSession implements McpLoggableSession {
 
         @Override
         public void setMinLoggingLevel(McpSchema.LoggingLevel minLoggingLevel) {
+            // 默认服务端是没有调用setMinLoggingLevel来设置日志等级的，这个等级是客户端发过来的MCP协议请求logging/setLevel设置的
             Assert.notNull(minLoggingLevel, "minLoggingLevel must not be null");
             McpStreamableServerSession.this.setMinLoggingLevel(minLoggingLevel);
         }
@@ -538,52 +541,66 @@ public class McpStreamableServerSession implements McpLoggableSession {
          * @param jsonrpcRequest the MCP request this stream carries the response of
          * @return Mono which completes once the processing is done
          */
-        // 每个普通 POST 在自己的响应流中执行 handler；Exchange 绑定 this 流，业务反向请求也写入同一流。
-        // usingWhen 在结果、错误或取消后关闭流；最终 JSON-RPC response 是本次调用的结束标志。
         public Mono<Void> handle(McpSchema.JSONRPCRequest jsonrpcRequest) {
             // The stream is released whichever way the request ends: with a response, on
             // an error, or by the caller giving up on it
-            return Mono.usingWhen(Mono.just(this), stream -> Mono.deferContextual(ctx -> {
-                McpTransportContext transportContext = ctx.getOrDefault(McpTransportContext.KEY,
-                        McpTransportContext.EMPTY);
-                // requestHandlers实际是来自于McpAsyncServer构造方法中，根据服务端的能力来提供的route映射的handler
-                McpRequestHandler<?> requestHandler = McpStreamableServerSession.this.requestHandlers
-                        .get(jsonrpcRequest.method());
-                if (requestHandler == null) {
-                    MethodNotFoundError error = getMethodNotFoundError(jsonrpcRequest.method());
-                    return this.connection.sendMessage(McpSchema.JSONRPCResponse.error(jsonrpcRequest.id(),
-                            new McpSchema.JSONRPCResponse.JSONRPCError(McpSchema.ErrorCodes.METHOD_NOT_FOUND,
-                                    error.message(), error.data())));
-                }
-                return requestHandler.handle(
-                                new McpAsyncServerExchange(
-                                        McpStreamableServerSession.this.id,
-                                        this,
-                                        clientCapabilities.get(),
-                                        clientInfo.get(),
-                                        transportContext,
-                                        McpStreamableServerSession.this.jsonSchemaValidator),
-                                jsonrpcRequest.params())
-                        .map(result -> McpSchema.JSONRPCResponse.result(jsonrpcRequest.id(), result))
-                        .onErrorResume(e -> {
-                            McpSchema.JSONRPCResponse.JSONRPCError jsonRpcError;
-                            if (e instanceof McpError mcpError && mcpError.getJsonRpcError() != null) {
-                                jsonRpcError = mcpError.getJsonRpcError();
-                            } else {
-                                // The cause chain may contain internal details: log it,
-                                // but only send the message to the client
-                                logger.warn("Error handling request {} [{}]", jsonrpcRequest.id(), jsonrpcRequest.method(),
-                                        e);
-                                jsonRpcError = new McpSchema.JSONRPCResponse.JSONRPCError(
-                                        McpSchema.ErrorCodes.INTERNAL_ERROR,
-                                        Objects.requireNonNullElse(e.getMessage(), "Internal error"), null);
-                            }
+            /**
+             * 每个普通POST在自己的响应流中执行handler；Exchange绑定this流，业务反向请求也写入同一流。
+             * usingWhen在结果、错误或取消后关闭流；最终JSON-RPC response是本次调用的结束标志。
+             * 关闭流是调用的McpStreamableServerSessionStream::closeGracefully
+             *
+             * Mono.usingWhen是Project Reactor中用于异步资源管理的操作符：
+             * Mono.usingWhen(
+             *     resourceSupplier,  // Publisher<? extends T>：获取资源
+             *     resourceClosure,   // Function<T, Mono<? extends R>>：使用资源执行业务逻辑
+             *     asyncCleanup       // Function<T, Publisher<?>>：异步清理资源（完成/错误/取消都走它）
+             * )
+             */
+            return Mono.usingWhen(Mono.just(this), stream -> {
+                return Mono.deferContextual(ctx -> {
+                    McpTransportContext transportContext = ctx.getOrDefault(McpTransportContext.KEY,
+                            McpTransportContext.EMPTY);
+                    // requestHandlers实际是来自于McpAsyncServer构造方法中，根据服务端的能力来提供的route映射的handler
+                    McpRequestHandler<?> requestHandler = McpStreamableServerSession.this.requestHandlers
+                            .get(jsonrpcRequest.method());
+                    if (requestHandler == null) {
+                        MethodNotFoundError error = getMethodNotFoundError(jsonrpcRequest.method());
+                        return this.connection.sendMessage(McpSchema.JSONRPCResponse.error(jsonrpcRequest.id(),
+                                new McpSchema.JSONRPCResponse.JSONRPCError(ErrorCodes.METHOD_NOT_FOUND,
+                                        error.message(), error.data())));
+                    }
+                    // 真正执行具体的handler的handle方法获取结果，每次执行具体的handler的handle方法时创建McpAsyncServerExchange
+                    return requestHandler.handle(
+                                    new McpAsyncServerExchange(
+                                            McpStreamableServerSession.this.id,
+                                            this,
+                                            clientCapabilities.get(),
+                                            clientInfo.get(),
+                                            transportContext,
+                                            McpStreamableServerSession.this.jsonSchemaValidator),
+                                    jsonrpcRequest.params())
+                            .map(result -> McpSchema.JSONRPCResponse.result(jsonrpcRequest.id(), result))
+                            .onErrorResume(e -> {
+                                McpSchema.JSONRPCResponse.JSONRPCError jsonRpcError;
+                                if (e instanceof McpError mcpError && mcpError.getJsonRpcError() != null) {
+                                    jsonRpcError = mcpError.getJsonRpcError();
+                                } else {
+                                    // The cause chain may contain internal details: log it,
+                                    // but only send the message to the client
+                                    logger.warn("Error handling request {} [{}]", jsonrpcRequest.id(), jsonrpcRequest.method(),
+                                            e);
+                                    jsonRpcError = new McpSchema.JSONRPCResponse.JSONRPCError(
+                                            ErrorCodes.INTERNAL_ERROR,
+                                            Objects.requireNonNullElse(e.getMessage(), "Internal error"), null);
+                                }
 
-                            var errorResponse = McpSchema.JSONRPCResponse.error(jsonrpcRequest.id(), jsonRpcError);
-                            return Mono.just(errorResponse);
-                        })
-                        .flatMap(this.connection::sendMessage);
-            }), McpStreamableServerSessionStream::closeGracefully);
+                                var errorResponse = McpSchema.JSONRPCResponse.error(jsonrpcRequest.id(), jsonRpcError);
+                                return Mono.just(errorResponse);
+                            })
+                            // 通过writer往客户端流式写Event数据
+                            .flatMap(this.connection::sendMessage);
+                });
+            }, McpStreamableServerSessionStream::closeGracefully);
         }
 
         @Override

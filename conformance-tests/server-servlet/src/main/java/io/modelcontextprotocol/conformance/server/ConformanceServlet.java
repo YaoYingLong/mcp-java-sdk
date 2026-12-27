@@ -74,6 +74,7 @@ public class ConformanceServlet {
 	public static void main(String[] args) throws Exception {
 		logger.info("Starting MCP Conformance Tests - Servlet Server");
 
+		// 构建HttpServletStreamableServerTransportProvider
 		HttpServletStreamableServerTransportProvider transportProvider = HttpServletStreamableServerTransportProvider
 			.builder()
 			.mcpEndpoint(MCP_ENDPOINT)
@@ -247,6 +248,7 @@ public class ConformanceServlet {
 									.build());
 						exchange.loggingNotification(
 								LoggingMessageNotification.builder(LoggingLevel.INFO, "Tool processing data").build());
+						// 可以通过这种方式将日志打印到客户端中
 						exchange.loggingNotification(
 								LoggingMessageNotification.builder(LoggingLevel.INFO, "Tool execution completed")
 									.build());
@@ -282,6 +284,7 @@ public class ConformanceServlet {
 						Object progressToken = request.meta().get("progressToken");
 						if (progressToken != null) {
 							// Send progress notifications sequentially
+							// 发送进度通知
 							exchange.progressNotification(
 									ProgressNotification.builder(progressToken, 0.0).total(100.0).build());
 							// try {

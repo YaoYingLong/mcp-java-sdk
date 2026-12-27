@@ -87,6 +87,8 @@ public class McpSyncServer {
 	/**
 	 * Add a new tool handler.
 	 * @param toolHandler The tool handler to add
+	 *
+	 * 当主动调用服务端的addTool接口添加工具时，会触发工具列表变更通知
 	 */
 	public void addTool(McpServerFeatures.SyncToolSpecification toolHandler) {
 		this.asyncServer

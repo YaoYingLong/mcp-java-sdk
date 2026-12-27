@@ -70,10 +70,11 @@ public class DefaultMcpTransportStream<CONNECTION> implements McpTransportStream
 			Publisher<Tuple2<Optional<String>, Iterable<McpSchema.JSONRPCMessage>>> eventStream) {
 
 		// @formatter:off
-		// 先记录事件 id，再展开事件中的消息。错误时另起恢复订阅，并把当前 Reactor Context 传过去；
-		// 原流仍会向下游报告错误，这不是 retry 操作符。会话已失效时不尝试恢复同一流。
+		// 先记录事件id，再展开事件中的消息。错误时另起恢复订阅，并把当前Reactor Context传过去；
+		// 原流仍会向下游报告错误，这不是retry操作符。会话已失效时不尝试恢复同一流。
 		return Flux.deferContextual(ctx -> Flux.from(eventStream)
 			.doOnNext(idAndMessage -> idAndMessage.getT1().ifPresent(id -> {
+				// 将最新的eventId保存
 				String previousId = this.lastId.getAndSet(id);
 				logger.debug("Updating last id {} -> {} for stream {}", previousId, id, this.streamId);
 			}))

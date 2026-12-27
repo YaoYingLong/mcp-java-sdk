@@ -212,7 +212,7 @@ public class McpAsyncServer {
 
 	private Map<String, McpNotificationHandler> prepareNotificationHandlers(McpServerFeatures.Async features) {
 		Map<String, McpNotificationHandler> notificationHandlers = new HashMap<>();
-		// 用于处理完成initialize之后，客户端还会发送一条初始化完成通知请求，此时调用该逻辑
+		// notifications/initialized路由：用于处理完成initialize之后，客户端还会发送一条初始化完成通知请求，此时调用该逻辑
 		notificationHandlers.put(McpSchema.METHOD_NOTIFICATION_INITIALIZED, (exchange, params) -> Mono.empty());
 
 		List<BiFunction<McpAsyncServerExchange, List<McpSchema.Root>, Mono<Void>>> rootsChangeConsumers = features
@@ -223,6 +223,7 @@ public class McpAsyncServer {
 				.warn("Roots list changed notification, but no consumers provided. Roots list changed: {}", roots)));
 		}
 
+		// notifications/roots/list_changed路由
 		notificationHandlers.put(McpSchema.METHOD_NOTIFICATION_ROOTS_LIST_CHANGED,
 				asyncRootsListChangedNotificationHandler(rootsChangeConsumers));
 		return notificationHandlers;
@@ -272,7 +273,7 @@ public class McpAsyncServer {
 
 		// Add logging API handlers if the logging capability is enabled
 		if (this.serverCapabilities.logging() != null) {
-			// logging/setLevel
+			// logging/setLevel，客户端可以通过请求logging/setLevel设置日志输出等级，默认是info
 			requestHandlers.put(McpSchema.METHOD_LOGGING_SET_LEVEL, setLoggerRequestHandler());
 		}
 
@@ -373,6 +374,8 @@ public class McpAsyncServer {
 	 * Add a new tool call specification at runtime.
 	 * @param toolSpecification The tool specification to add
 	 * @return Mono that completes when clients have been notified of the change
+	 *
+	 * 当主动调用服务端的addTool接口添加工具时，会触发工具列表变更通知
 	 */
 	public Mono<Void> addTool(McpServerFeatures.AsyncToolSpecification toolSpecification) {
 		if (toolSpecification == null) {
@@ -392,8 +395,7 @@ public class McpAsyncServer {
 			var t = toolSpecification.tool();
 			this.jsonSchemaValidator.assertConforms("Tool '" + t.name() + "' inputSchema", t.inputSchema());
 			this.jsonSchemaValidator.assertConforms("Tool '" + t.name() + "' outputSchema", t.outputSchema());
-		}
-		catch (IllegalArgumentException e) {
+		} catch (IllegalArgumentException e) {
 			return Mono.error(e);
 		}
 
@@ -1071,7 +1073,7 @@ public class McpAsyncServer {
 	private McpRequestHandler<Object> setLoggerRequestHandler() {
 		return (exchange, params) -> {
 			return Mono.defer(() -> {
-
+				// 客户端传入的需要设置的日志等级
 				SetLevelRequest newMinLoggingLevel = jsonMapper.convertValue(params, new TypeRef<SetLevelRequest>() {
 				});
 
