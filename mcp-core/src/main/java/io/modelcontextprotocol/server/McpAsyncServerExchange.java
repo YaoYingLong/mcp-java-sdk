@@ -210,6 +210,7 @@ public class McpAsyncServerExchange {
 			}
 		}
 		// 给客户端发送elicitation/create请求
+		// 注意使用的this.session是本次调用工具的POST /mcp请求新建的那条SSE响应流，不是GET /mcp建立的那条全局SSE监听长连接
 		return this.session.sendRequest(McpSchema.METHOD_ELICITATION_CREATE, elicitRequest,
 				ELICITATION_RESULT_TYPE_REF);
 	}

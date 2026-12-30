@@ -374,7 +374,7 @@ public class ConformanceServlet {
 								"required", List.of("username", "email"));
 
 						ElicitRequest elicitRequest = ElicitRequest.builder(message, requestedSchema).build();
-
+						// 注意使用的this.session是本次调用工具的POST /mcp请求新建的那条SSE响应流，不是GET /mcp建立的那条全局SSE监听长连接
 						ElicitResult response = exchange.createElicitation(elicitRequest);
 						String responseText = "User response: action=" + response.action() + ", content="
 								+ response.content();
