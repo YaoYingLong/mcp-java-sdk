@@ -1,11 +1,11 @@
 package io.modelcontextprotocol.conformance.client;
 
-import java.time.Duration;
-
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import io.modelcontextprotocol.spec.McpSchema;
+
+import java.time.Duration;
 
 /**
  * MCP Conformance Test Client - JDK HTTP Client Implementation
@@ -94,12 +94,14 @@ public class ConformanceJdkClientMcpClient {
 		HttpClientStreamableHttpTransport transport = HttpClientStreamableHttpTransport.builder(serverUrl).build();
 
 		// Build client capabilities with elicitation support
+		// 注册能力与回调，在initialize握手时告知服务端客户端支持elicitation
 		var capabilities = McpSchema.ClientCapabilities.builder().elicitation().build();
 
 		return McpClient.sync(transport)
 			.clientInfo(McpSchema.Implementation.builder("test-client", "1.0.0").build())
 			.requestTimeout(Duration.ofSeconds(30))
 			.capabilities(capabilities)
+			 // 注册elicitation/create的处理器。真实应用里这里通常会弹窗请用户授权并输入表单；
 			.elicitation(request -> {
 				// Apply default values from the schema to create the content
 				var content = new java.util.HashMap<String, Object>();
@@ -218,6 +220,8 @@ public class ConformanceJdkClientMcpClient {
 						// Call the tool which will trigger an elicitation request
 						var arguments = new java.util.HashMap<String, Object>();
 
+						// 其实就是调用test_client_elicitation_defaults工具，服务端在执行这个工具时反向向客户端发起elicitation/create请求
+						// 真正处理服务端发起的elicitation请求的逻辑在createClientWithElicitation中提前注册的elicitation(...)中的回调
 						McpSchema.CallToolResult result = client
 							.callTool(McpSchema.CallToolRequest.builder("test_client_elicitation_defaults")
 								.arguments(arguments)
