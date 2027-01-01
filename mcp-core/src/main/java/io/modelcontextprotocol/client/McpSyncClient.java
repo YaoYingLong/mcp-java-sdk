@@ -232,6 +232,8 @@ public class McpSyncClient implements AutoCloseable {
 	/**
 	 * Send a synchronous ping request.
 	 * @return
+	 *
+	 * 客户端调用client.ping()在HTTP传输下发起的是一次独立的POST请求，GET SSE响应流里写字节；若客户端默认后台定时POST，只会凭空增加网络与线程开销。
 	 */
 	public Object ping() {
 		return withProvidedContext(this.delegate.ping()).block();

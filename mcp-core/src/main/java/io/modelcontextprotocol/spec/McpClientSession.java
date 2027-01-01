@@ -140,8 +140,12 @@ public class McpClientSession implements McpSession {
         this.requestHandlers.putAll(requestHandlers);
         this.notificationHandlers.putAll(notificationHandlers);
 
-        // 构造会话即订阅连接；connectHook可在订阅前恢复初始化调用方的Context。
-        // 这里只记录连接错误，协议握手仍通过后续initialize RPC的结果判断成功与否。
+        /**
+         * 构造会话即订阅连接；connectHook可在订阅前恢复初始化调用方的Context。
+         * 这里只记录连接错误，协议握手仍通过后续initialize RPC的结果判断成功与否。
+         *
+         * 需要注意transport是HttpClientStreamableHttpTransport和HttpClientSseClientTransport的connect实现逻辑不一样的
+         */
         this.transport.connect(mono -> mono.doOnNext(this::handle))
                 .transform(connectHook)
                 .subscribe(ignored -> {

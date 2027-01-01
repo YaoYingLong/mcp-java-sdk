@@ -298,26 +298,22 @@ public class StdioClientTransport implements McpClientTransport {
 							}
 							break;
 						}
-					}
-					catch (Exception e) {
+					} catch (Exception e) {
 						if (!isClosing) {
 							logger.error("Error processing inbound message for line: {}", line, e);
 						}
 						break;
 					}
 				}
-			}
-			catch (MaxSizeExceededException e) {
+			} catch (MaxSizeExceededException e) {
 				if (!isClosing) {
 					logger.error("Inbound message exceeds the maximum allowed size", e);
 				}
-			}
-			catch (IOException e) {
+			} catch (IOException e) {
 				if (!isClosing) {
 					logger.error("Error reading from input stream", e);
 				}
-			}
-			finally {
+			} finally {
 				isClosing = true;
 				inboundSink.tryEmitComplete();
 			}

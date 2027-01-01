@@ -475,8 +475,7 @@ public class HttpClientSseClientTransport implements McpClientTransport {
 					if (statusCode >= 200 && statusCode < 300) {
 						Flux<String> lines = ResponseBodyHandlers.decodeLines(response.body(), this.maxResponseSize);
 						return ResponseBodyHandlers.decodeSseResponse(lines, this.maxResponseSize);
-					}
-					else {
+					} else {
 						return ResponseBodyHandlers.readThenError(response.body(), this.maxResponseSize,
 								"Failed to connect to SSE stream: " + statusCode);
 					}
@@ -492,35 +491,29 @@ public class HttpClientSseClientTransport implements McpClientTransport {
 							String messageEndpointUri = sseEvent.data();
 							try {
 								messageEndpointValidator.validate(uri, messageEndpointUri);
-							}
-							catch (InvalidSseMessageEndpointException e) {
+							} catch (InvalidSseMessageEndpointException e) {
 								this.messageEndpointSink.tryEmitError(e);
 								events.error(e);
 								return;
 							}
 							if (this.messageEndpointSink.tryEmitValue(messageEndpointUri).isSuccess()) {
 								events.next(Optional.empty());
-							}
-							else {
+							} else {
 								events.error(new McpTransportException("Failed to handle SSE endpoint event"));
 							}
-						}
-						else if (MESSAGE_EVENT_TYPE.equals(sseEvent.event())) {
+						} else if (MESSAGE_EVENT_TYPE.equals(sseEvent.event())) {
 							String data = sseEvent.data();
 							if (data == null || data.isBlank()) {
 								logger.debug("Skipping SSE event with empty data (stream primer)");
 								events.next(Optional.empty());
-							}
-							else {
+							} else {
 								events.next(Optional.of(McpSchema.deserializeJsonRpcMessage(jsonMapper, data)));
 							}
-						}
-						else {
+						} else {
 							logger.debug("Received unrecognized SSE event type: {}", sseEvent);
 							events.next(Optional.empty());
 						}
-					}
-					catch (IOException e) {
+					} catch (IOException e) {
 						events.error(new McpTransportException("Error processing SSE event", e));
 					}
 				})
@@ -529,11 +522,9 @@ public class HttpClientSseClientTransport implements McpClientTransport {
 				.switchOnFirst((first, events) -> {
 					if (first.hasValue()) {
 						sink.success();
-					}
-					else if (first.isOnError()) {
+					} else if (first.isOnError()) {
 						sink.error(first.getThrowable());
-					}
-					else if (first.isOnComplete()) {
+					} else if (first.isOnComplete()) {
 						sink.error(new McpTransportException("SSE stream closed before any event was received"));
 					}
 					return events;

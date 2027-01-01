@@ -200,7 +200,11 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
         this.httpHeaderValidator = httpHeaderValidator;
         // 请求体最大限制，默认为16M
         this.requestMaxSize = requestMaxSize;
-        // keepAliveInterval默认是30分钟
+        /**
+         * keepAliveInterval默认是30分钟，如果服务端长时间没有通知或请求下发，Nginx/ALB 等反向代理会因空闲超时静默掐断连接；
+         * 同时，若客户端进程崩溃且未发 TCP FIN/RST，操作系统在服务端不向 Socket 写数据时不会报错
+         * 仅针对当前持有开放监听流（hasListeningStream）的会话定期发送 ping；一旦客户端在一个周期内未应答，就通过 onPingFailure 释放死掉的监听流
+         */
         if (keepAliveInterval != null) {
             this.keepAliveScheduler = KeepAliveScheduler.builder(this::sessionsToPing)
                     .initialDelay(keepAliveInterval)
@@ -701,7 +705,7 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
                     return;
                 }
             }
-            // 从请求头中获取sessionId
+            // 从请求头中获取sessionId，注意这里传入的是上面METHOD_INITIALIZE逻辑中建立的sessionId
             String sessionId = request.getHeader(HttpHeaders.MCP_SESSION_ID);
 
             if (sessionId == null || sessionId.isBlank()) {
@@ -789,6 +793,7 @@ public class HttpServletStreamableServerTransportProvider extends HttpServlet
                     // sweeper
                     McpStreamableServerSession.McpStreamableServerSessionStream responseStream = session
                             .responseStream(sessionTransport);
+                    // 需要注意的是如果链接关闭sessionId
                     registerAsyncLifecycle(asyncContext, sessionId, responseStream::releaseTransport);
 
                     // 根据请求的method调用对应的handler的handle方法获取响应结果，然后发送结果给客户端

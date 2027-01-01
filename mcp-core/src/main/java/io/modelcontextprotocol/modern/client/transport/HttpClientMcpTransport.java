@@ -64,13 +64,15 @@ import reactor.core.publisher.Mono;
  * "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http">Streamable
  * HTTP</a>
  */
-// modern HTTP 一次 exchange 对应一次 POST；响应既可是 application/json，也可是 SSE 通知加终结响应。
-// 不创建 session、不用 GET 恢复事件流；协议协商和业务多轮由上层 sender/requester 负责。
-// 共享 HttpClient 连接池，身份从当前 Reactor Context 传给定制/授权回调，不由 transport 保存为用户会话。
 public final class HttpClientMcpTransport implements McpClientTransport {
+	/**
+	 * modern HTTP一次exchange对应一次POST；响应既可是application/json，也可是SSE通知加终结响应。不创建session、不用GET恢复事件流；
+	 * 协议协商和业务多轮由上层sender/requester负责。共享HttpClient连接池，身份从当前Reactor Context传给定制/授权回调，不由transport保存为用户会话。
+	 */
 
 	private static final Logger logger = LoggerFactory.getLogger(HttpClientMcpTransport.class);
 
+	// 最大响应体限制依然是16M
 	private static final int DEFAULT_MAX_RESPONSE_SIZE = 16 * 1024 * 1024;
 
 	private final URI endpoint;
@@ -88,6 +90,7 @@ public final class HttpClientMcpTransport implements McpClientTransport {
 	private HttpClientMcpTransport(Builder builder) {
 		this.endpoint = builder.endpoint;
 		this.httpClient = builder.clientBuilder.connectTimeout(builder.connectTimeout).build();
+		// 相对于sse和lengcy当前逻辑是无任何变化
 		this.jsonMapper = builder.jsonMapper != null ? builder.jsonMapper : McpJsonDefaults.getMapper();
 		this.requestCustomizers = List.copyOf(builder.requestCustomizers);
 		this.authorizationErrorHandler = builder.authorizationErrorHandler;
